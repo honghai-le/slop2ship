@@ -39,7 +39,7 @@ Read in December 2026. The [sources](#sources) are at the end. What a company do
 | **6 Release** | A merged change with a rollback plan | A release manager approves each production deployment | Anthropic | Yes: G5 |
 | | | Release to a small group first, then to larger ones | Microsoft | **No** |
 | | | Check the health after each step, and go back automatically when it is bad | Meta | **No** |
-| **7 Operate and learn** | A running release | AI reads the logs and suggests a fix. People approve it | OpenAI | **Partly:** with your own read-only logs server |
+| **7 Operate and learn** | A running release | AI reads the logs and suggests a fix. People approve it | OpenAI | Yes: `operate`, with your read-only connectors ([mcp.md](mcp.md)). It drafts an issue and changes nothing |
 | | | A problem becomes a new written request and goes back to stage 1 | Anthropic | Yes: `learn`, G6 |
 
 ## Where they do not agree: must a person review every change?
