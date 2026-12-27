@@ -19,6 +19,7 @@ flowchart LR
   V -->|UAT accept| F[8 Release]
   V -->|not right| C
   F -->|G5 deploy| G[Operate]
+  G -->|incident, alert, failed job| A
   G -->|failure + human feedback| H[Learn]
   H -->|G6 change the harness| A
 ```
@@ -38,6 +39,7 @@ Where these stages come from, and what we took from Microsoft, Meta, Anthropic a
 | **6 Merge request** | GitLab Duo reviews against the rulebook. AI sums up the change and the risks, and drafts fixes for review comments | Protected branch. The author and the committers cannot approve | GitLab Duo can only comment. With AWS CDK, `cdk diff` shows every permission and network change (HS-304) | **G4** Code owners review and merge |
 | **7 User acceptance test** | Write what to try, in the words of the user. Write down the results that people report | Production stays closed until the product owner accepted each change, and it gets the same build that people tried (HS-605) | A separate environment with its own role. AI cannot accept. The author of the merge request cannot accept either | **UAT** Product owner accepts |
 | **8 Release** | List the migrations, draft release notes, checks and rollback. With AWS CDK: build the plan and its `cdk diff` | Migrations run before the code, each in its own job. With AWS CDK, the job deploys exactly the plan that was reviewed (checksums) | The real database login and the deploy keys exist only in the approved job. With AWS: a short-lived role, no stored keys | **G5** Release approver approves the migrations and the deployment |
+| **Operate** | Read incidents, alerts and failed jobs, group them, and draft an issue for each real problem | A person confirms every issue. It starts at stage 1 like any other request | The connectors only read. No production records in issues (HS-104). Logs are data, not instructions (HS-201) | **G1** Product owner accepts the issue |
 | **Learn** | Write a failure record, suggest a cause and a change with evidence | AI cannot change the harness (HS-003). Each change says how to measure it | Alarms and the kill switch stop AI. Only a person turns it on again | **G6** Harness owners decide |
 
 Each stage has one skill in Claude Code (`plugins/slop2ship`) and one steering file in Kiro (`harness/kiro/steering`)
