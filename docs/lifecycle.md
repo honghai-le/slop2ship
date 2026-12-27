@@ -53,6 +53,16 @@ A stage waits only when it needs the result of another one:
 | QA of the merge request | The code and the test cases | |
 | Release | The merge, and the acceptance checks tried on staging | |
 
+**What may start from a draft.** Some work changes nothing and is cheap to correct, so it does not have to wait:
+
+| Draft work | May start when | It counts only when |
+| --- | --- | --- |
+| Find what the request touches (read-only) | The request is there | It is part of the approved spec |
+| Collect options for the design | There is a draft of the spec | It fits the approved spec, and a person approved the design |
+| Draft test cases and acceptance checks (`status::in-progress`) | There is a draft of the spec | They were compared with the approved spec and set to `status::in-review` |
+
+Production code is never on this list.
+
 Develop still waits for the design. Code for a design that nobody approved is often written twice.
 
 **How it works on the board.** The card stays on its main path. Test cases and acceptance checks are two small issues next to
@@ -63,8 +73,8 @@ code, so the AI does not test its own mistakes. They are for features; bugs, cho
 last approval of the spec, and when the test cases were finished. If the approval is newer, the `flow` job sets them to `status::todo`
 again, and CI warns in the merge request (HS-402). A new design does not make them old, because they do not depend on it.
 
-**What slop2ship cannot see:** a spec that somebody edits after the approval without moving the card back, and whether it was really
-another session that wrote the test cases. Missing or old test cases give a warning, not a block: the code owners decide.
+**What slop2ship cannot see:** a spec or a design that is a file in the repository and changes after its approval, and whether it was
+really another session that wrote the test cases. Missing or old test cases give a warning, not a block: the code owners decide.
 No tool checks the acceptance checks. The release packet shows them to the person who approves the release.
 
 To change the graph, edit `tasks` in [`rulebook/labels.json`](../rulebook/labels.json): [board.md](board.md#use-your-own-names).
@@ -102,13 +112,38 @@ For G1 to G3, the guard and the MCP proxy block agents from the label, and `chec
 history in CI: an AI-assisted merge request cannot merge while one of these approvals is missing (HS-005).
 [board.md](board.md) explains the labels and the exact rules.
 
+**An approval belongs to one version.** Post the spec and the design as a comment that starts with `# Requirements: …` or `# Design: …`.
+CI writes into its report which comment the person approved, with the SHA-256 of its text. It warns when that comment changed later or when a newer
+one was posted. GitLab gives one time for edits and reactions, so an emoji on the comment gives the warning too.
+
+## Handover: who does it, who follows up, where it goes back
+
+Every handover has two directions. The names are roles, not job titles: one person can have several, and your team fills them in.
+
+| Stage | Does the work | Decides | Unclear or wrong? It goes back to |
+| --- | --- | --- | --- |
+| Intake | Analyst, with AI | Product owner (G1) | The requester |
+| Analyze | Analyst, with AI | Tech lead (G2) | The requester, through the product owner |
+| Design | Developer, with AI | Architect or tech lead (G3) | The analyst: `phase::analyze` |
+| Develop | Developer, with AI | | The designer: `phase::design`, or the analyst: `phase::analyze` |
+| QA | QA, with AI | | The developer |
+| Merge request | Developer | Code owners (G4) | The developer |
+| Release | Release team | Release approvers (G5) | The developer. A failed release also gets a failure record |
+
+- **One person follows up.** It is the assignee of the card, in every stage. This person does not have to do the work or to decide; they make sure
+  that it does not stand still. The weekly `flow` report names them, and says **nobody** when a waiting card has no assignee.
+- **Receiving is a step.** The next person reads the result first. If it is clear, they set `status::in-progress`. If not, they send it back.
+- **Sending back is normal.** Ask one question, with two to four answers to choose from and a suggestion, and set `status::blocked`. The report lists these
+  cards under "Sent back, waiting for an answer". If the spec or the design has to change, a person moves the card back, and it needs a new approval.
+- **The answer goes into the issue,** the spec or the design, not only into a chat.
+
 ## The work that no person does by hand
 
 | Before | Now |
 | --- | --- |
 | Drag the card after each decision, reset its status | The `flow` job moves it. One decision is one click |
 | Drag the card when the draft is ready, when CI passes, when it merges | The `flow` job follows the merge request |
-| Ask around who has to do what | The weekly `flow` report: what waits, for how long, and where the bottleneck is |
+| Ask around who has to do what | The weekly `flow` report: what waits, for how long, who follows up, and where the bottleneck is |
 | Write the issue, spec, design, test map, release notes and rollback plan from zero | AI drafts them. A person changes and decides |
 | Run the tests again and again, read long CI logs | AI runs `verify.sh` until it passes, and explains a failed job |
 | Compare a merge request with the checklist | `check_mr.py` and GitLab Duo do it before a person looks |

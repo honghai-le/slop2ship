@@ -15,13 +15,14 @@ Goal: a GitLab issue that a product owner can accept or reject in two minutes. Y
 
 ## Steps
 
-1. **Understand the request.** Ask the user up to three questions if the goal, the user or the "done" state is unclear. Do not guess business rules.
+1. **Understand the request.** If the goal, the user or the "done" state is unclear, ask up to three questions, each with two to four answers to choose from and your suggestion (format: `decision-packet` skill). Do not guess business rules. If the user cannot answer, the question goes back to the person who asked for the work.
 2. **Look for duplicates.** Search GitLab issues and MRs for the same problem (GitLab MCP search tools). Link what you find.
 3. **Find the area.** Use the code MCP and the knowledge MCP to name the services, repositories and owners involved. Read only what you need.
 4. **Draft the issue** with the intake template (`.gitlab/issue_templates/slop2ship-intake.md`):
    - problem and who has it, in the user's words;
    - acceptance criteria as testable statements ("When ..., the system ...");
    - out of scope;
+   - who asked for it, who decides, and who follows up (the assignee). Ask; do not guess names;
    - risk: low, medium or high, with the reason (data, money, security, availability, many users);
    - data class of the repositories touched;
    - suggested type: `type::feature`, `type::bug`, `type::chore` or `type::spike`. Say why: the type decides the path. Bugs and chores take the short path (no spec and design approval); features and spikes take the full path.
