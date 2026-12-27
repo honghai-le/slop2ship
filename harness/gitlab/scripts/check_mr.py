@@ -12,6 +12,12 @@ its design (HS-005). board.py reads that from the label events of the issue. Bug
 chores need only the first one, unless the MR changes a file that matches
 ``critical_paths`` in the repository's .ai-policy.json.
 
+A merge request counts as AI-assisted when it has the label, an ai/ branch or an AI commit trailer,
+and also when an AI account opened it or started its pipeline. Forgetting the label does not skip the checks.
+
+The report names the version of the spec and of the design that a person approved: the comment on the
+issue and the SHA-256 of its text. If that comment changed later, or a newer one was posted, the check warns.
+
 The test cases of the issue must be newer than the approval of its spec (HS-402). If they
 are missing or old, the check warns, and the code owners decide.
 
@@ -31,6 +37,7 @@ Standard library and the slop2ship guard package only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -237,8 +244,11 @@ def issue_refs(description: str, project_path: str) -> List[Tuple[str, str]]:
     return out
 
 
-def is_ai_assisted(labels: Sequence[str], messages: Sequence[str], branch: str) -> bool:
-    return AI_LABEL in labels or branch.startswith("ai/") or any(AI_TRAILER.search(m) for m in messages)
+def is_ai_assisted(labels: Sequence[str], messages: Sequence[str], branch: str, accounts: Sequence[str] = (),
+                   ai_accounts: Sequence[str] = ()) -> bool:
+    """``accounts``: who opened the MR and who started the pipeline. Nobody has to remember a label for them."""
+    return (AI_LABEL in labels or branch.startswith("ai/") or any(AI_TRAILER.search(m) for m in messages)
+            or any(a.lower() in ai_accounts for a in accounts if a))
 
 
 def label_adder(events: Sequence[Dict[str, Any]], label: str) -> Optional[str]:
@@ -253,6 +263,36 @@ def label_adder(events: Sequence[Dict[str, Any]], label: str) -> Optional[str]:
         elif ev.get("action") == "remove":
             who = None
     return who
+
+
+def check_documents(kanban: board.Board, card: str, history: board.History,
+                    comments: Sequence[Dict[str, Any]]) -> Tuple[List[Finding], List[str]]:
+    """Which version of the spec and the design was approved, and is it still the newest? Warnings only."""
+    findings: List[Finding] = []
+    notes: List[str] = []
+    for gate in kanban.gates:
+        approval = history.approvals.get(gate["phase"])
+        if not approval or not gate.get("document"):
+            continue
+        what = "%s %s" % (card, gate["document"].lower())
+        approved, later = kanban.document_versions(gate, approval, comments)
+        if not approved:
+            notes.append("%s: no comment that starts with '# %s:' was there when @%s approved it, so the approved version "
+                         "is not recorded" % (what, gate["document"], approval.who))
+        else:
+            digest = hashlib.sha256(approved["body"].encode("utf-8")).hexdigest()
+            if board.parse_time(approved.get("updated_at") or approved["created_at"]) > board.parse_time(approval.at):
+                findings.append(Finding("HS-005", "warn", "%s: comment %s changed after @%s approved it (an edit or a "
+                                        "reaction). Check the edit; if the content is new, a person moves the card back "
+                                        "and approves it again"
+                                        % (what, approved.get("id"), approval.who)))
+                notes.append("%s: text now in comment %s, sha256 %s" % (what, approved.get("id"), digest))
+            else:
+                notes.append("%s: @%s approved comment %s, sha256 %s" % (what, approval.who, approved.get("id"), digest))
+        if later:
+            findings.append(Finding("HS-005", "warn", "%s: comment %s is newer than the approval by @%s. A person moves "
+                                    "the card back and approves it, or removes it" % (what, later[-1].get("id"), approval.who)))
+    return findings, notes
 
 
 def side_tasks(api: Api, kanban: board.Board, project: Any, issue: Dict[str, Any], iid: Any,
@@ -425,8 +465,10 @@ def run_checks(env: Dict[str, str], cwd: str, args: argparse.Namespace, api: Opt
 
     ch = read_change(cwd, base, head)
     branch = env.get("CI_MERGE_REQUEST_SOURCE_BRANCH_NAME", "")
-    if not is_ai_assisted(labels, ch.messages, branch):
-        print("slop2ship: not an AI-assisted MR (no %s label, ai/ branch or AI commit trailer); AI checks skipped" % AI_LABEL)
+    accounts = [(mr.get("author") or {}).get("username") or "", env.get("GITLAB_USER_LOGIN", "")]
+    if not is_ai_assisted(labels, ch.messages, branch, accounts, sorted(ai_accounts)):
+        print("slop2ship: not an AI-assisted MR (no %s label, ai/ branch, AI commit trailer or AI account); AI checks "
+              "skipped" % AI_LABEL)
         return EXIT_OK, {"ai_assisted": False}
 
     findings: List[Finding] = []
@@ -462,8 +504,16 @@ def run_checks(env: Dict[str, str], cwd: str, args: argparse.Namespace, api: Opt
                     missing += ["%s#%s %s" % (proj, issue_iid, t) for t in todo]
                 else:
                     approved.append("%s#%s: %s" % (proj, issue_iid, ", ".join(done)))
+                    history = kanban.replay(events, ai_accounts)
+                    if any(g.get("document") and g["phase"] in history.approvals for g in kanban.gates):
+                        try:
+                            comments = api.get("projects/%s/issues/%s/notes?per_page=100" % (project_ref(proj), issue_iid))
+                            found, versions = check_documents(kanban, "%s#%s" % (proj, issue_iid), history, comments or [])
+                            findings += found
+                            notes += versions
+                        except Exception as exc:  # noqa: BLE001 - this part only warns, so it must not block
+                            notes.append("could not read the approved versions of %s#%s: %s" % (proj, issue_iid, exc))
                     if changed_source(ch, groups):
-                        history = kanban.replay(events, ai_accounts)
                         try:
                             tasks = side_tasks(api, kanban, proj, issue, issue_iid, history, with_rule=True)
                             findings += check_side_tasks(kanban, "%s#%s" % (proj, issue_iid), tasks)

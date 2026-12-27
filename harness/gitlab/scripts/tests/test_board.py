@@ -234,6 +234,8 @@ class LabelFileTest(unittest.TestCase):
         self.assertIn("gates must not be empty", self.problem(lambda d: d.update(gates=[])))
         self.assertIn("full or short", self.problem(lambda d: d["types"][0].update(path="none")))
         self.assertIn("waiting_status", self.problem(lambda d: d.update(waiting_status="other-key::x")))
+        self.assertIn("blocked_status", self.problem(lambda d: d.update(blocked_status=d["approved_status"])))
+        self.assertIn("document must be", self.problem(lambda d: d["gates"][1].update(document=" ")))
         self.assertIn("move x", self.problem(lambda d: d["moves"][1].update(when="x")))
         self.assertIn("move mr_ready", self.problem(lambda d: d["moves"][1].update(phase="other-key::x")))
         self.assertIn("needs a title", self.problem(lambda d: d["tasks"][0].update(title=" ")))

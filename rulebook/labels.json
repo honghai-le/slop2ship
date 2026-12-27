@@ -30,10 +30,11 @@
   ],
   "approved_status": "status::approved",
   "waiting_status": "status::in-review",
+  "blocked_status": "status::blocked",
   "gates": [
     {"id": "G1", "phase": "phase::intake", "title": "issue accepted"},
-    {"id": "G2", "phase": "phase::analyze", "title": "spec approved", "full_path_only": true},
-    {"id": "G3", "phase": "phase::design", "title": "design approved", "full_path_only": true, "second_person": true}
+    {"id": "G2", "phase": "phase::analyze", "title": "spec approved", "document": "Requirements", "full_path_only": true},
+    {"id": "G3", "phase": "phase::design", "title": "design approved", "document": "Design", "full_path_only": true, "second_person": true}
   ],
   "moves": [
     {"when": "approved", "status": "status::todo"},

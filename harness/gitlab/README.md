@@ -33,8 +33,8 @@ GitLab is where people make the decisions, so it holds the hard boundaries: prot
 | Gate | Decision | Who | How GitLab enforces it |
 |---|---|---|---|
 | G1 intake | Accept an issue for AI work | Product owner | `status::approved` in `phase::intake`; agents are blocked from setting it |
-| G2 spec | Approve the spec | Tech lead | `status::approved` in `phase::analyze`; `check_mr.py` checks who set it |
-| G3 design | Approve the design | Architect or tech lead, not the MR author | `status::approved` in `phase::design`; `check_mr.py` checks who set it |
+| G2 spec | Approve the spec | Tech lead | `status::approved` in `phase::analyze`; `check_mr.py` checks who set it and records which version |
+| G3 design | Approve the design | Architect or tech lead, not the MR author | `status::approved` in `phase::design`; `check_mr.py` checks who set it and records which version |
 | G4 merge | Approve and merge | Code owners | Protected branch, code owner approval, approval policy, no approval by author or committers |
 | G5 release | Approve the migrations and the deployment | Release approvers | Protected environment with approval rules; the jobs `slop2ship-migrate-<environment>` and deploy are manual, migrations first |
 | G6 harness | Change rules, CI, policies | Harness owners | CODEOWNERS, `check_mr.py` HS-003 |
@@ -42,6 +42,8 @@ GitLab is where people make the decisions, so it holds the hard boundaries: prot
 G2 and G3 are for the full path. Bugs and chores skip them, unless a person moved the card there or the MR changes a file under `critical_paths` in `.ai-policy.json`. Between G3 and G4 nobody has to approve anything: agents may only open drafts, the developer who asked marks the MR ready, and CI checks it. A failed check can be accepted only with a `ship-override-<rule>` label from a person who is not the author.
 
 For G1 to G3 the decision is the board label `status::approved`, set by a person while the card is in that phase. `check_mr.py` reads the label history of the linked issue ([`scripts/board.py`](scripts/board.py)), so the approval still counts after the card moves on. The rules, and how to use your own label names, are in [docs/board.md](../../docs/board.md).
+
+**Which merge requests get the AI checks?** Every one with the label `ship::ai-assisted`, an `ai/` branch or an AI commit trailer, and every one that an account in `ai_accounts` opened or whose pipeline it started. So keep that list complete. When an AI tool works with the login of a person, only the label, the branch and the trailer show it.
 
 ## Quick actions
 

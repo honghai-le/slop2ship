@@ -191,8 +191,8 @@ class ReportTest(unittest.TestCase):
                               for i, t in enumerate(["feat: a", 'Revert "feat: a"', "fix: b", "fix: c"])]
         self.gitlab.merged.append({"title": 'Revert "old"', "merged_at": "2025-01-01T00:00:00Z"})
         text = self.report()
-        self.assertLess(text.index("| group/app#5 | `phase::review` | 8.0 days |"),
-                        text.index("| group/app#6 | `phase::intake` | 6 h |"))
+        self.assertLess(text.index("| group/app#5 | `phase::review` | 8.0 days | **nobody** |"),
+                        text.index("| group/app#6 | `phase::intake` | 6 h | **nobody** |"))
         self.assertIn("| `phase::develop` | 1 | 2.0 days | 0 h |", text)
         self.assertIn("| `phase::review` | 1 | 8.0 days | 8.0 days |", text)
         self.assertIn("**Bottleneck:** `phase::review`. Cards waited there 8.0 days", text)
@@ -213,6 +213,17 @@ class ReportTest(unittest.TestCase):
         self.assertIn("| group/app#5 | Acceptance checks for #5 | not started |", part)
         self.assertIn("| group/app#6 | Acceptance checks for #6 | not started |", part)
         self.assertEqual(part.count("not started"), 3)
+
+    def test_says_who_follows_up_and_what_was_sent_back(self) -> None:
+        for iid, status in ((5, "status::in-review"), (6, "status::blocked")):
+            self.gitlab.card(iid, ["phase::analyze", status], [
+                event("phase::analyze", "po", "2026-01-10T00:00:00Z"), event(status, "ai-bot", "2026-01-10T12:00:00Z")])
+            self.gitlab.cards[-1]["assignees"] = [{"username": "analyst"}, {"username": "dev"}]
+        text = self.report()
+        waiting, _, sent_back = text.partition("## Sent back, waiting for an answer")
+        self.assertIn("| group/app#5 | `phase::analyze` | 12 h | analyst, dev |", waiting)
+        self.assertIn("| group/app#6 | `phase::analyze` | 12 h | analyst, dev |", sent_back)
+        self.assertNotIn("group/app#6", waiting)
 
     def test_a_few_minutes_are_not_a_bottleneck(self) -> None:
         self.gitlab.card(5, ["phase::intake", "status::in-review"], [
