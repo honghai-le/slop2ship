@@ -38,8 +38,9 @@ The issue is a card on the GitLab board. `phase::…` says the stage, `status::�
 4. **Develop:** branch `ai/<issue>-<short-name>`. Tests first. Small commits with the trailer `AI-Assisted: <tool>`.
    At the same time, another session writes the test cases and the acceptance checks from the approved spec (labels `task::…`).
 5. **QA:** run `./scripts/verify.sh` and a security check of your own diff, fix what they find, and report the real result.
-6. **Merge request:** open a **draft** MR with the label `ship::ai-assisted` that links the issue (`Closes #<issue>`) and holds a decision packet. A human marks it ready, reviews it and merges it. Never set `status::approved`, move a card to the next phase or add an override label (`ship-override-*`): people do that. After the user confirms, you may set `status::in-progress`, `status::in-review` or `status::blocked`.
-7. **Release:** prepare release notes, the `cdk diff` summary and a rollback plan. A human approves the deployment in GitLab.
+6. **Merge request:** open a **draft** MR with the label `ship::ai-assisted` that links the issue (`Related to #<issue>`, so that the card stays open) and holds a decision packet. A human marks it ready, reviews it and merges it. Never set `status::approved`, move a card to the next phase or add an override label (`ship-override-*`): people do that. After the user confirms, you may set `status::in-progress`, `status::in-review` or `status::blocked`.
+7. **UAT:** the product owner tries the build in the test environment and accepts it. You prepare the acceptance checks and write down the results that people report. You never accept.
+8. **Release:** prepare release notes, the `cdk diff` summary and a rollback plan. A human approves the deployment in GitLab.
 
 **When something is unclear:** ask one question with two to four answers to choose from, and your suggestion. If the result of an earlier stage is wrong, send it back; do not repair it silently. After an approval, do not edit the spec or the design: a person moves the card back first.
 
@@ -85,6 +86,7 @@ These rules always apply. The harness also enforces the **block** rules with too
 - **HS-602 Every release has a rollback plan** (warn). Release notes list the user-facing changes, the risk, how to check that the release works, and a tested rollback step.
 - **HS-603 Migrations need an owner and a backout step** (warn). A database migration needs a named human owner, must work with the previous version of the code, and needs a backout step.
 - **HS-604 No migration that deletes data without a person's decision** (block). Do not drop or truncate a table, a column, a schema or a database in a migration. When the change needs it, say so in the spec and in the MR: what is lost, and how to get it back. A person who did not write the MR accepts it with an override label.
+- **HS-605 User acceptance test before production** (block). The product owner tries each change in the test environment and accepts it. Only then it may go to production, as the same build. You prepare the acceptance checks and write down the results that people report. You never say that a check passed, and you never accept.
 - **HS-701 Learn from failures with human feedback** (warn). When a human tells you an AI change failed, write a failure record. Suggest a cause; the human confirms it. Propose a harness change only with evidence.
 
 <!-- slop2ship:rules:end -->

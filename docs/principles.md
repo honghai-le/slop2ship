@@ -7,7 +7,7 @@ shortcut conflicts with one of them, the principle wins.
 
 AI tools collect facts, write drafts, run checks and prepare a **decision packet**: what changed,
 the evidence, the risks, what was not checked, and the options. A person makes every decision that
-matters: accept the work (G1), approve the spec (G2), approve the design (G3), merge (G4), deploy (G5) and change
+matters: accept the work (G1), approve the spec (G2), approve the design (G3), merge (G4), accept the result (UAT), deploy (G5) and change
 the harness (G6).
 
 Enforced by: GitLab permissions (agents cannot approve, merge or deploy), decision labels that only

@@ -1,4 +1,4 @@
-Closes #<!-- issue number -->
+Related to #<!-- issue number -->
 
 ## What changed and why
 

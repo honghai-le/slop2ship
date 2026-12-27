@@ -1,0 +1,59 @@
+# slop2ship uat component: puts the build of this pipeline into the user acceptance test (HS-605).
+#
+#   default branch    slop2ship-uat-deploy   deploys the cloud assembly of slop2ship-release-plan to the UAT environment
+#
+# Use it together with the release component, in the same pipeline. Build once: this job and the production
+# job deploy files with the same checksums, so production gets exactly what the product owner tried.
+#
+# This job is separate from the production release: another environment, another role, other people. The product
+# owner accepts on the board (docs/lifecycle.md). Set uat_environment in the release component (and in the
+# migrate component for production); then production stays closed until that happened.
+spec:
+  inputs:
+    stage:
+      default: deploy
+    deploy_runner_tags:
+      type: array
+      default: [slop2ship-deploy]
+      description: A protected shell runner used only for deployments.
+    cdk_dir:
+      default: "."
+      description: Folder with cdk.json. The same as in the release component.
+    install_command:
+      default: npm ci --ignore-scripts
+    stacks:
+      description: The stacks of the UAT environment, for example "MyApp-uat". The release component gets the production stacks.
+    environment:
+      default: uat
+    deploy_role_arn:
+      description: Deploy role of the UAT account. It must not reach production.
+---
+slop2ship-uat-deploy:
+  extends: .slop2ship-aws
+  stage: $[[ inputs.stage ]]
+  tags: $[[ inputs.deploy_runner_tags ]]
+  needs:
+    - job: slop2ship-release-plan
+      artifacts: true
+    - job: slop2ship-migrate-$[[ inputs.environment ]]
+      optional: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      when: manual
+  allow_failure: false
+  resource_group: slop2ship-deploy-$[[ inputs.environment ]]
+  environment:
+    name: $[[ inputs.environment ]]
+    deployment_tier: staging
+    action: start
+  script:
+    - |
+      set -euo pipefail
+      (cd "$[[ inputs.cdk_dir ]]/cdk.out" && sha256sum --check --strict --quiet "$CI_PROJECT_DIR/cdk-out.sha256")
+      expected=$(wc -l < "$CI_PROJECT_DIR/cdk-out.sha256")
+      actual=$(cd "$[[ inputs.cdk_dir ]]/cdk.out" && find . -type f | wc -l)
+      if [ "$expected" != "$actual" ]; then echo "slop2ship: cdk.out has files that were not in the plan"; exit 1; fi
+      cd "$[[ inputs.cdk_dir ]]"
+      $[[ inputs.install_command ]]
+      slop2ship_aws_login "$[[ inputs.deploy_role_arn ]]"
+      npx cdk deploy --app cdk.out $[[ inputs.stacks ]] --require-approval never --ci --progress events

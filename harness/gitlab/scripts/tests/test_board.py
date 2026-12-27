@@ -235,6 +235,7 @@ class LabelFileTest(unittest.TestCase):
         self.assertIn("full or short", self.problem(lambda d: d["types"][0].update(path="none")))
         self.assertIn("waiting_status", self.problem(lambda d: d.update(waiting_status="other-key::x")))
         self.assertIn("blocked_status", self.problem(lambda d: d.update(blocked_status=d["approved_status"])))
+        self.assertIn("without @", self.problem(lambda d: d["gates"][0].update(approvers=["@po"])))
         self.assertIn("document must be", self.problem(lambda d: d["gates"][1].update(document=" ")))
         self.assertIn("move x", self.problem(lambda d: d["moves"][1].update(when="x")))
         self.assertIn("move mr_ready", self.problem(lambda d: d["moves"][1].update(phase="other-key::x")))
@@ -244,6 +245,23 @@ class LabelFileTest(unittest.TestCase):
         self.assertIn("before must be a phase after", self.problem(lambda d: d["tasks"][0].update(before="phase::intake")))
         self.assertIn("names of types", self.problem(lambda d: d["tasks"][0].update(not_for=["other-key::x"])))
         self.assertIn("not a person's decision", self.problem(lambda d: d["moves"][0].update(status=d["approved_status"])))
+
+    def test_only_listed_approvers_count(self) -> None:
+        self.data["gates"][1]["approvers"] = ["Lead"]
+        card = Card().to_develop()
+        self.assertEqual(board.Board(self.data).check(card.events, FEATURE, AI)[1], [])
+        self.data["gates"][1]["approvers"] = ["somebody"]
+        _, missing = board.Board(self.data).check(card.events, FEATURE, AI)
+        self.assertEqual(missing, ["G2 spec approved: @lead set status::approved, but is not one of the approvers of this gate"])
+
+    def test_the_user_test_is_checked_after_the_merge(self) -> None:
+        b = board.Board(self.data)
+        card = Card().to_develop().move("flow-bot", "phase::develop", "phase::uat")
+        self.assertEqual(b.check(card.events, FEATURE, AI)[1], [])
+        self.assertEqual(len(b.check(card.events, FEATURE, AI, after_merge=True)[1]), 1)
+        card.approve("po")
+        self.assertEqual(b.check(card.events, FEATURE, AI, "dev", after_merge=True), (["UAT accepted by the user by @po"], []))
+        self.assertIn("a second person must", b.check(card.events, FEATURE, AI, "po", after_merge=True)[1][0])
 
     def test_a_board_without_side_tasks_works(self) -> None:
         del self.data["tasks"]

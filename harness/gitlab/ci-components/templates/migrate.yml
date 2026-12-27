@@ -25,6 +25,16 @@ spec:
     command:
       default: ./scripts/migrate.sh
       description: The command that runs the migrations. It is the same command that ship-sandbox runs on the test database.
+    python_bin:
+      default: /opt/slop2ship/venv/bin/python
+    share_dir:
+      default: /opt/slop2ship/share
+    uat_environment:
+      default: ""
+      description: Name of the UAT environment. Set it for production only. When it is set, this job stops until the product owner accepted the build there (HS-605). Empty turns the check off.
+    ai_accounts:
+      default: ""
+      description: Comma-separated GitLab usernames of AI and bot accounts. The same list as in the verify component.
 ---
 slop2ship-migrate-$[[ inputs.environment ]]:
   stage: $[[ inputs.stage ]]
@@ -39,4 +49,11 @@ slop2ship-migrate-$[[ inputs.environment ]]:
     deployment_tier: $[[ inputs.deployment_tier ]]
     action: start
   script:
-    - $[[ inputs.command ]]
+    - |
+      set -euo pipefail
+      if [ -n "$[[ inputs.uat_environment ]]" ]; then
+        SLOP2SHIP_AI_ACCOUNTS="$[[ inputs.ai_accounts ]]" \
+          "$[[ inputs.python_bin ]]" "$[[ inputs.share_dir ]]/harness/gitlab/scripts/check_uat.py" \
+          --uat-environment "$[[ inputs.uat_environment ]]" --environment "$[[ inputs.environment ]]"
+      fi
+      $[[ inputs.command ]]

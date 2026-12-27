@@ -57,9 +57,10 @@ flowchart LR
   A -->|G1, short path| C
   C --> D[5 QA<br/>automatic]
   T --> D
-  U -->|try on staging| F
+  U -->|what to try| V
   D --> E[6 Merge request]
-  E -->|G4 merge| F[7 Release]
+  E -->|G4 merge| V[7 User acceptance test]
+  V -->|UAT accept| F[8 Release]
   F -->|G5 deploy| G[Operate]
   G -->|failure + feedback| H[Learn]
   H -->|G6 change the harness| A
@@ -73,6 +74,7 @@ flowchart LR
 | Develop | Code and tests until the checks pass, draft MR | Code runs in a sandbox: no network, no keys, a time limit, a test database for one run | No approval. The developer who asked marks the draft ready |
 | QA | Tests, secret scan, MR checks, test map | Weakened tests and migrations that delete data block the merge | No approval |
 | Merge request | Duo review, summary, fixes for comments | Protected branch; the author cannot approve | Code owners (G4) |
+| User acceptance test | What to try, in the words of the user; a record of the results | Production gets the same build, and only after it was accepted | Product owner (UAT) |
 | Release | Notes, list of migrations, checks, rollback plan | Only the approved job gets the real keys and the real database | Release approvers (G5) |
 | Learn | Failure record, suggested change | AI cannot change its own rules | Harness owners (G6) |
 
@@ -100,7 +102,7 @@ publish, made into one model: [docs/stage-model.md](docs/stage-model.md). It als
 | 4. Sandboxes | The Claude Code sandbox for small commands, `ship-sandbox` for running code, with a throwaway test database | [docs/containment.md](docs/containment.md) |
 | 5. Tool settings | Claude Code managed settings and MCP, Kiro hooks, agents and steering | [`harness/claude`](harness/claude/), [`harness/kiro`](harness/kiro/) |
 | 6. GitLab | CI components, security policies, protected branches and environments, Duo review instructions | [`harness/gitlab`](harness/gitlab/), [`templates/repo`](templates/repo/) |
-| 7. People | Six gates, decision packets, incident runbook, improvement loop | [docs](docs/) |
+| 7. People | Seven gates, decision packets, incident runbook, improvement loop | [docs](docs/) |
 | Add-on: AWS | Bedrock guardrail enforced by IAM, central kill switch, Object Lock audit store, CloudTrail, alarms, responder, GitLab OIDC roles | [`infra/`](infra/), [`scripts/aws`](scripts/aws/) |
 
 Read [docs/guardrails.md](docs/guardrails.md) for the threats and how a prompt injection is

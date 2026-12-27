@@ -8,7 +8,8 @@
     {"name": "phase::develop", "set_by": "person", "color": "#1f75cb", "description": "Stage 4: code and tests in a draft merge request."},
     {"name": "phase::qa", "set_by": "person", "color": "#1f75cb", "description": "Stage 5: automatic checks and test evidence."},
     {"name": "phase::review", "set_by": "person", "color": "#1f75cb", "description": "Stage 6: a person reviews and merges (G4)."},
-    {"name": "phase::release", "set_by": "person", "color": "#1f75cb", "description": "Stage 7: a person approves the deployment (G5)."}
+    {"name": "phase::uat", "set_by": "person", "color": "#1f75cb", "description": "Stage 7: user acceptance test. The product owner tries it and accepts it (UAT)."},
+    {"name": "phase::release", "set_by": "person", "color": "#1f75cb", "description": "Stage 8: a person approves the deployment (G5)."}
   ],
   "statuses": [
     {"name": "status::todo", "set_by": "anyone", "color": "#868686", "description": "Nobody has started this phase."},
@@ -26,21 +27,22 @@
   ],
   "tasks": [
     {"name": "task::test-cases", "set_by": "anyone", "color": "#1068bf", "title": "Test cases for", "needs": "phase::analyze", "before": "phase::qa", "not_for": ["type::spike"], "rule": "HS-402", "description": "Side task: test cases from the approved spec. Runs next to design and development."},
-    {"name": "task::acceptance-checks", "set_by": "anyone", "color": "#1068bf", "title": "Acceptance checks for", "needs": "phase::analyze", "before": "phase::release", "not_for": ["type::spike"], "description": "Side task: what the customer tries on staging before the release."}
+    {"name": "task::acceptance-checks", "set_by": "anyone", "color": "#1068bf", "title": "Acceptance checks for", "needs": "phase::analyze", "before": "phase::uat", "not_for": ["type::spike"], "description": "Side task: what the product owner tries in the user acceptance test."}
   ],
   "approved_status": "status::approved",
   "waiting_status": "status::in-review",
   "blocked_status": "status::blocked",
   "gates": [
-    {"id": "G1", "phase": "phase::intake", "title": "issue accepted"},
-    {"id": "G2", "phase": "phase::analyze", "title": "spec approved", "document": "Requirements", "full_path_only": true},
-    {"id": "G3", "phase": "phase::design", "title": "design approved", "document": "Design", "full_path_only": true, "second_person": true}
+    {"id": "G1", "phase": "phase::intake", "title": "issue accepted", "role": "Product owner", "approvers": []},
+    {"id": "G2", "phase": "phase::analyze", "title": "spec approved", "role": "Tech lead", "approvers": [], "document": "Requirements", "full_path_only": true},
+    {"id": "G3", "phase": "phase::design", "title": "design approved", "document": "Design", "role": "Architect or tech lead", "approvers": [], "full_path_only": true, "second_person": true},
+    {"id": "UAT", "phase": "phase::uat", "title": "accepted by the user", "role": "Product owner", "approvers": [], "after_merge": true, "second_person": true}
   ],
   "moves": [
     {"when": "approved", "status": "status::todo"},
     {"when": "mr_ready", "phase": "phase::qa", "status": "status::in-progress"},
     {"when": "mr_passed", "phase": "phase::review", "status": "status::in-review"},
-    {"when": "mr_merged", "phase": "phase::release", "status": "status::in-review"},
+    {"when": "mr_merged", "phase": "phase::uat", "status": "status::in-review"},
     {"when": "task_old", "status": "status::todo"}
   ]
 }

@@ -58,8 +58,8 @@ and machines do the first review. Meta's way depends on its own risk model. A sm
 
 **User acceptance testing.** None of the pages we read has it as a stage. Many companies need it, for example when a customer signs
 for the result. slop2ship writes the acceptance checks early, from the approved spec ([lifecycle.md](lifecycle.md#a-graph-not-a-chain)).
-A person tries them on the staging environment, after stage 5 and before the production release. Let the person who
-signs be an approver of that environment in GitLab (your GitLab tier must have deployment approvals).
+The user acceptance test is its own step, after stage 5 and before stage 6: the product owner tries the build and accepts it on the
+board, and the production job checks that ([lifecycle.md](lifecycle.md#the-user-acceptance-test-is-its-own-step)).
 
 ## What slop2ship should build next
 

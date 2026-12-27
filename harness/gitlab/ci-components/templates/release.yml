@@ -4,6 +4,7 @@
 #   default branch    slop2ship-release-plan   `cdk synth` to cdk.out, then `cdk diff --app cdk.out`
 #   default branch    slop2ship-release-deploy manual job in a protected environment:
 #                                             `cdk deploy --app cdk.out` deploys exactly what was diffed
+# With uat_environment, the deploy job also checks that the product owner accepted this build (uat component).
 #
 # Only the approvers of the protected environment can approve, and only people with
 # deploy access can run the job. Agents never deploy (HS-304). Every run writes a
@@ -51,6 +52,12 @@ spec:
       default: /opt/slop2ship/venv/bin/python
     share_dir:
       default: /opt/slop2ship/share
+    uat_environment:
+      default: ""
+      description: Name of the UAT environment. When it is set, this job stops until the product owner accepted the build there (HS-605). Empty turns the check off.
+    ai_accounts:
+      default: ""
+      description: Comma-separated GitLab usernames of AI and bot accounts. The same list as in the verify component.
 ---
 .slop2ship-aws:
   id_tokens:
@@ -115,7 +122,7 @@ slop2ship-release-plan:
       - cdk-diff.txt
       - cdk-out.sha256
       - $[[ inputs.cdk_dir ]]/cdk.out/
-    expire_in: 30 days
+    expire_in: 90 days  # the user acceptance test needs time
 
 slop2ship-release-deploy:
   extends: .slop2ship-aws
@@ -127,6 +134,10 @@ slop2ship-release-deploy:
     # With the migrate component for this environment: the database first, then the code.
     - job: slop2ship-migrate-$[[ inputs.environment ]]
       optional: true
+    # With the uat component: people try this build first.
+    - job: slop2ship-uat-deploy
+      optional: true
+      artifacts: false
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: manual
@@ -139,6 +150,11 @@ slop2ship-release-deploy:
   script:
     - |
       set -euo pipefail
+      if [ -n "$[[ inputs.uat_environment ]]" ]; then
+        SLOP2SHIP_AI_ACCOUNTS="$[[ inputs.ai_accounts ]]" \
+          "$[[ inputs.python_bin ]]" "$[[ inputs.share_dir ]]/harness/gitlab/scripts/check_uat.py" \
+          --uat-environment "$[[ inputs.uat_environment ]]" --environment "$[[ inputs.environment ]]"
+      fi
       # Deploy only the cloud assembly that the plan job made and diffed.
       (cd "$[[ inputs.cdk_dir ]]/cdk.out" && sha256sum --check --strict --quiet "$CI_PROJECT_DIR/cdk-out.sha256")
       expected=$(wc -l < "$CI_PROJECT_DIR/cdk-out.sha256")

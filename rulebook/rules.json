@@ -296,6 +296,13 @@
       "review_group": "migrations"
     },
     {
+      "id": "HS-605",
+      "title": "User acceptance test before production",
+      "level": "block",
+      "enforced_by": ["ci", "skills"],
+      "agent": "The product owner tries each change in the test environment and accepts it. Only then it may go to production, as the same build. You prepare the acceptance checks and write down the results that people report. You never say that a check passed, and you never accept."
+    },
+    {
       "id": "HS-701",
       "title": "Learn from failures with human feedback",
       "level": "warn",

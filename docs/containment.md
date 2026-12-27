@@ -101,6 +101,7 @@ never does. Only PostgreSQL works today.
 | Analyze, design | Read-only MCP calls. No approved spec, no merge: CI checks who approved it and when | **G2** spec and **G3** design, before code. A small bug starts from the accepted issue |
 | Develop | Both boxes. Read-only keys for data. A time limit for each run | None. The developer who asked reads the draft |
 | Test and merge | Tests, secret scan, injection scan, migration check. An agent cannot approve or merge | **G4** merge |
+| User acceptance test | A separate environment. AI cannot accept, and production takes only the accepted build | **UAT** the product owner accepts |
 | Release | Real keys exist only in the approved job | **G5** migrations and deployment |
 | Always | An audit log of every tool call, MCP call and sandbox run, and a kill switch | **G6** changes to these rules |
 

@@ -4,7 +4,7 @@ slop2ship uses the scoped labels of your GitLab board. Three keys, one value eac
 
 | Key | Question it answers | Values |
 | --- | --- | --- |
-| `phase::` | Which stage is the card in? | `phase::intake`, `phase::analyze`, `phase::design`, `phase::develop`, `phase::qa`, `phase::review`, `phase::release` |
+| `phase::` | Which stage is the card in? | `phase::intake`, `phase::analyze`, `phase::design`, `phase::develop`, `phase::qa`, `phase::review`, `phase::uat`, `phase::release` |
 | `status::` | How far is it in this stage? | `status::todo`, `status::in-progress`, `status::in-review`, `status::approved`, `status::blocked`, `status::done` |
 | `type::` | What kind of work is it? | `type::feature`, `type::bug`, `type::chore`, `type::spike` |
 
@@ -27,6 +27,7 @@ everything that waits for a person.
 | `phase::develop` | | No approval. The developer who asked marks the draft MR ready | The MR is no longer a draft |
 | `phase::qa` | | No approval. CI checks the MR | The pipeline passed |
 | `phase::review` | G4 | Code owners approve and merge | The merge |
+| `phase::uat` | UAT | Product owner: `status::approved` | The approval |
 | `phase::release` | G5 | Release approvers approve the deployment | A person sets `status::done` |
 
 Bugs and chores take the **short path**: from `phase::intake` straight to `phase::develop`
@@ -35,8 +36,8 @@ Bugs and chores take the **short path**: from `phase::intake` straight to `phase
 From `phase::develop` on, GitLab has stronger controls than a label (draft MRs, approvals, protected
 environments). There the labels only show progress.
 
-An MR with `Closes #5` closes the issue when it merges, so the card leaves the open lists before the release. If you
-want to see cards in `phase::release`, write `Related to #5` in the MR instead, and close the issue after the deployment.
+Write `Related to #5` in the MR, not `Closes #5`. `Closes` closes the issue when the MR merges, and the `flow` job moves only open cards,
+so the card would never reach the user acceptance test. Close the issue after the deployment.
 
 The AI may set `status::in-progress` and `status::in-review`. The second one means "ready, a person must decide".
 It is the most the AI can do, and only after the user confirms. In Kiro the guard cannot ask, so the user sets it.
@@ -114,7 +115,8 @@ To add or remove a value, edit `labels.json` and run `python3 tools/render.py`:
 - `phases` must be in the order of your board, because "earlier" and "later" depend on it;
 - `path` on a type is `full` or `short`;
 - `gates` lists the approvals CI asks for. Each one is `status::approved` in one phase. `full_path_only` means that types
-  on the short path do not need it, `second_person` that the MR author cannot give it, and `document`
+  on the short path do not need it, `second_person` that the MR author cannot give it, `after_merge` that the production job asks for it instead of the merge check,
+  `role` who decides, `approvers` the GitLab usernames that count (empty: any person), and `document`
   the first word of the heading of the comment that is approved there, for example `Design` for `# Design: login limit`;
 - `tasks` lists the work that runs next to the card. `needs` is the approval it waits for, `before` the phase that uses it, `title`
   the start of its title, and `not_for` the types that do not need it. With a `rule`, CI warns when it is missing or old. Delete a

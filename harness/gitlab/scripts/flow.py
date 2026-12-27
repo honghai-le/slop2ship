@@ -7,7 +7,8 @@
 ``move`` saves people from dragging cards. It never decides anything:
 
 * a person approved the phase the card is in  -> the card goes to the next phase;
-* the merge request is ready, passed its checks or was merged -> the card follows it;
+* the merge request is ready, passed its checks or was merged -> the card follows it, up to the user
+  acceptance test. There a person accepts it, and only then it goes to the release;
 * the spec changed after the test cases were written -> the test cases go back to "todo".
 
 It works only when its own account is listed as an AI account, so that no label it sets
