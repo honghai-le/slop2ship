@@ -33,7 +33,7 @@ spec:
       description: Space-separated approved package registry hosts. Empty turns the registry check off.
     ai_accounts:
       default: ""
-      description: Comma-separated GitLab usernames of AI service accounts. Their labels never count as human decisions.
+      description: Comma-separated GitLab usernames of AI service accounts. Their labels never count as human decisions, and every MR they open gets the AI checks.
     secret_fail_on:
       default: high
       options: [high, medium]

@@ -13,7 +13,8 @@
 It works only when its own account is listed as an AI account, so that no label it sets
 can ever count as a person's approval (check_mr.py reads the label history again anyway).
 
-``report`` only reads. It says what waits for a person now, what can start now next to the
+``report`` only reads. It says what waits for a person now and who follows it up (the assignee of the
+card), what was sent back with a question, what can start now next to the
 main work (test cases, acceptance checks), in which phase the work waits
 longest (the bottleneck), and gives one number for speed and one for quality.
 
@@ -203,15 +204,27 @@ def can_start(api: Api, kanban: board.Board, issue: Dict[str, Any], events: Sequ
             if state in say and kanban.phases.index(task["needs"]) < at <= kanban.phases.index(task["before"])]
 
 
+def follow_up(issue: Dict[str, Any]) -> str:
+    """The people who make sure that the card moves: its assignees."""
+    names = [a.get("username") for a in issue.get("assignees") or [] if a.get("username")]
+    return ", ".join(names) or "**nobody**"  # no "@": the report must not send notifications
+
+
 def human(hours: float) -> str:
     return "%.0f h" % hours if hours < 48 else "%.1f days" % (hours / 24)
+
+
+def waiting_table(rows: Sequence[Tuple[float, str, str, str]]) -> List[str]:
+    return ["| Card | Phase | Waiting for | Follows up |", "| --- | --- | --- | --- |"] + [
+        "| %s | `%s` | %s | %s |" % (card, phase, human(hours), who) for hours, card, phase, who in sorted(rows, reverse=True)]
 
 
 def report(api: Api, kanban: board.Board, group: str, days: int, ai_accounts: Set[str], now: datetime) -> str:
     since = now - timedelta(days=days)
     stamp = since.strftime("%Y-%m-%dT%H:%M:%SZ")
     cards = issues(api, group, state="opened") + issues(api, group, state="closed", updated_after=stamp)
-    waiting: List[Tuple[float, str, str]] = []
+    waiting: List[Tuple[float, str, str, str]] = []
+    sent_back: List[Tuple[float, str, str, str]] = []
     in_phase: Dict[str, List[float]] = {}
     for_people: Dict[str, List[float]] = {}
     lead_times: List[float] = []
@@ -234,7 +247,9 @@ def report(api: Api, kanban: board.Board, group: str, days: int, ai_accounts: Se
                 lead_times.append((closed - min(accepted)).total_seconds() / 3600)
             continue
         if history and history[-1].status == kanban.waiting:
-            waiting.append((history[-1].hours, name_of(issue), history[-1].phase))
+            waiting.append((history[-1].hours, name_of(issue), history[-1].phase, follow_up(issue)))
+        elif history and kanban.blocked and history[-1].status == kanban.blocked:
+            sent_back.append((history[-1].hours, name_of(issue), history[-1].phase, follow_up(issue)))
         side += can_start(api, kanban, issue, events, ai_accounts)
     merged = [m for m in api.get("groups/%s/merge_requests?%s" % (project_ref(group), urllib.parse.urlencode(
         {"scope": "all", "state": "merged", "updated_after": stamp, "per_page": 100}))) or []
@@ -242,11 +257,9 @@ def report(api: Api, kanban: board.Board, group: str, days: int, ai_accounts: Se
     reverts = [m for m in merged if str(m.get("title") or "").startswith('Revert "')]
 
     out = ["# Flow report: %s, last %d days" % (group, days), "", "## Waiting for a person now", ""]
-    if waiting:
-        out += ["| Card | Phase | Waiting for |", "| --- | --- | --- |"]
-        out += ["| %s | `%s` | %s |" % (card, phase, human(hours)) for hours, card, phase in sorted(waiting, reverse=True)]
-    else:
-        out.append("Nothing.")
+    out += waiting_table(waiting) if waiting else ["Nothing."]
+    if sent_back:
+        out += ["", "## Sent back, waiting for an answer", ""] + waiting_table(sent_back)
     if side:
         out += ["", "## Can start now, next to the main work", "", "| Card | Task | State |", "| --- | --- | --- |"] + side
     out += ["", "## Where the time goes", "", "| Phase | Cards | Median time in the phase | Of that, waiting for a person |",

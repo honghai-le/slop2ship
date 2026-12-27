@@ -22,6 +22,9 @@ small issue, called "Test cases for #5". It can start as soon as the phase it "n
 approved, next to design and development, and it must be ready "before" a later phase. When
 that phase gets a new approval, what was written earlier is old.
 
+A gate can name a "document": the spec or the design, posted as a comment that starts with a heading
+such as "# Design: ...". The approved version is the newest one that was there at the approval.
+
 Standard library only.
 """
 from __future__ import annotations
@@ -85,6 +88,7 @@ class Board:
         self.scopes = tuple(scope(kind[0]["name"]) for kind in [data[k] for k in KINDS] + [self.tasks] if kind)
         self.approved: str = data["approved_status"]
         self.waiting: str = data["waiting_status"]
+        self.blocked: str = data.get("blocked_status") or ""
         self.gates: List[Dict[str, Any]] = data["gates"]
         self.moves: Dict[str, Dict[str, Any]] = {m["when"]: m for m in data.get("moves") or []}
         self.person_only = [entry["name"] for entry in self.labels if entry["set_by"] == "person"]
@@ -124,6 +128,8 @@ class Board:
         statuses = {e.get("name"): e.get("set_by") for e in data.get("statuses") or []}
         if data.get("waiting_status") not in statuses:
             out.append("waiting_status must be one of the statuses")
+        if data.get("blocked_status") and statuses.get(data["blocked_status"]) != "anyone":
+            out.append("blocked_status must be a status that is not a person's decision")
         phases = [e.get("name") for e in data.get("phases") or []]
         gates = data.get("gates") or []
         if not gates:
@@ -131,6 +137,8 @@ class Board:
         for gate in gates:
             if gate.get("phase") not in phases or not gate.get("id") or not gate.get("title"):
                 out.append("gate %s: needs an id, a title and one of the phases" % gate.get("id"))
+            if "document" in gate and not str(gate["document"] or "").strip():
+                out.append("gate %s: document must be the first word of the heading, for example Design" % gate.get("id"))
         for task in data.get("tasks") or []:
             name, needs, before = task.get("name"), task.get("needs"), task.get("before")
             if not str(task.get("title") or "").strip():
@@ -234,6 +242,17 @@ class Board:
                     missing.append("%s: %s" % (what, h.reasons.get(phase) or "no person set %s while the card was in %s"
                                                % (self.approved, phase)))
         return done, missing
+
+    # ---------------------------------------------------------------- documents
+
+    def document_versions(self, gate: Dict[str, Any], approval: Approval, comments: Sequence[Dict[str, Any]],
+                          ) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+        """The comment that a person approved at this gate, and the versions that were posted after the approval."""
+        heading = re.compile(r"(?i)\s*#{1,6}[ \t]*%s[ \t]*:" % re.escape(gate["document"].strip()))
+        found = sorted((c for c in comments if not c.get("system") and heading.match(c.get("body") or "")),
+                       key=lambda c: parse_time(c["created_at"]))
+        before = [c for c in found if parse_time(c["created_at"]) <= parse_time(approval.at)]
+        return (before[-1] if before else None), found[len(before):]
 
     # --------------------------------------------------------------- side tasks
 

@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -38,6 +39,10 @@ class FakeApi:
 
 def label_event(name: str, user: str, action: str = "add", when: str = "2026-01-01T00:00:00Z") -> Dict[str, Any]:
     return {"label": {"name": name}, "user": {"username": user}, "action": action, "created_at": when}
+
+
+def comment(number: int, body: str, created: str, updated: str = "", system: bool = False) -> Dict[str, Any]:
+    return {"id": number, "body": body, "created_at": created, "updated_at": updated or created, "system": system}
 
 
 def approved_issue(design_by: Optional[str] = "architect") -> List[Dict[str, Any]]:
@@ -124,6 +129,9 @@ class CheckMrTest(unittest.TestCase):
             "projects/group%2Fapp/issues/5": {"labels": ["phase::develop", "status::in-progress", "type::feature"]},
             "projects/group%2Fapp/issues/5/resource_label_events?per_page=100": approved_issue(design_by),
             "projects/42/merge_requests/7/resource_label_events?per_page=100": mr_events or [],
+            "projects/group%2Fapp/issues/5/notes?per_page=100": [
+                comment(11, "# Requirements: limit\n\n- AC-1: ...", "2026-01-01T00:02:30Z"),
+                comment(12, "# Design: limit\n\nOne counter.", "2026-01-01T00:04:30Z")],
             "projects/group%2Fapp/issues": [{"iid": 6, "title": "Test cases for #5: Limit",
                                              "labels": ["task::test-cases", "status::in-review"]}],
             "projects/group%2Fapp/issues/6/resource_label_events?per_page=100": [
@@ -161,6 +169,59 @@ class CheckMrTest(unittest.TestCase):
         self.assertEqual(code, check_mr.EXIT_OK, out)
         self.assertIn("group/app#5: G1 issue accepted by @po, G2 spec approved by @lead, G3 design approved by @architect",
                       report["notes"])
+
+    def test_an_ai_account_marks_ai_work_without_any_label(self) -> None:
+        self.repo.git("switch", "-q", "-c", "feature/z")
+        self.repo.write("src/app.py", "x = 1\n")
+        self.repo.commit("feat: change")
+        env = self.env(labels="", branch="feature/z")
+        api = self.api(mr_labels=[])
+        self.assertFalse(self.run_checks(env, args(), api)[1]["ai_assisted"])  # a person opened it
+        api.routes["projects/42/merge_requests/7"]["author"] = {"username": "AI-Bot"}
+        for name, values, gitlab in (("opened it", env, api), ("started the pipeline", dict(env, GITLAB_USER_LOGIN="ai-bot"), None)):
+            with self.subTest(name):
+                code, report, _ = self.run_checks(values, args(), gitlab)
+                self.assertEqual(code, check_mr.EXIT_BLOCK)
+                self.assertIn("HS-004", self.rules(report))
+
+    def test_the_report_names_the_approved_versions(self) -> None:
+        self.good_change()
+        _, report, _ = self.run_checks(self.env(), args(), self.api())
+        digest = hashlib.sha256(b"# Design: limit\n\nOne counter.").hexdigest()
+        self.assertIn("group/app#5 design: @architect approved comment 12, sha256 " + digest, report["notes"])
+        self.assertTrue(any(n.startswith("group/app#5 requirements: @lead approved comment 11") for n in report["notes"]))
+
+    def test_warns_when_the_design_changed_after_the_approval(self) -> None:
+        self.good_change()
+        route = "projects/group%2Fapp/issues/5/notes?per_page=100"  # the design was approved at 00:05
+        edited = comment(12, "# Design: limit\n\nTwo counters.", "2026-01-01T00:04:30Z", "2026-01-01T00:09:00Z")
+        newer = comment(13, "## design : limit, version 2", "2026-01-01T00:09:00Z")
+        for name, extra, words in (("edited", [edited], "comment 12 changed after @architect approved it"),
+                                   ("newer", [newer], "comment 13 is newer than the approval by @architect")):
+            api = self.api()
+            api.routes[route] = [c for c in api.routes[route] if c["id"] != extra[0]["id"]] + extra
+            with self.subTest(name):
+                code, report, out = self.run_checks(self.env(), args(), api)
+                self.assertEqual((code, [(f["rule"], f["level"]) for f in report["findings"]]),
+                                 (check_mr.EXIT_WARN, [("HS-005", "warn")]), out)
+                self.assertIn(words, out)
+
+    def test_other_or_unreadable_comments_do_not_warn(self) -> None:
+        self.good_change()
+        route = "projects/group%2Fapp/issues/5/notes?per_page=100"
+        late = "2026-01-01T00:09:00Z"
+        api = self.api()
+        api.routes[route] += [comment(14, "Design: looks good", late), comment(15, "# Design review", late),
+                              comment(16, "# Design: moved", late, system=True)]
+        self.assertEqual(self.run_checks(self.env(), args(), api)[0], check_mr.EXIT_OK)
+        api.routes[route] = []
+        code, _, out = self.run_checks(self.env(), args(), api)
+        self.assertEqual(code, check_mr.EXIT_OK)
+        self.assertIn("so the approved version is not recorded", out)
+        del api.routes[route]
+        code, _, out = self.run_checks(self.env(), args(), api)
+        self.assertEqual(code, check_mr.EXIT_OK)
+        self.assertIn("could not read the approved versions of group/app#5", out)
 
     def test_trailer_alone_marks_ai_work(self) -> None:
         self.repo.git("switch", "-q", "-c", "feature/y")
