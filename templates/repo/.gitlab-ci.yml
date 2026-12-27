@@ -19,16 +19,25 @@ workflow:
 #     inputs:
 #       environment: production
 #       command: ./scripts/migrate.sh
+#       uat_environment: uat
 #
 #   # The project deploys with AWS CDK: use this instead of the "deploy-production" job below.
 #   - component: $CI_SERVER_FQDN/your-group/slop2ship-ci/release@0.1.0
 #     inputs:
 #       cdk_dir: infra
 #       environment: production
+#       stacks: MyApp-production
+#       uat_environment: uat          # production stays closed until the product owner accepted the build
+#       ai_accounts: ai-claude-code
 #       aws_region: eu-west-1
 #       plan_role_arn: arn:aws:iam::111111111111:role/slop2ship-app-plan
 #       deploy_role_arn: arn:aws:iam::111111111111:role/slop2ship-app-deploy
 #       audit_bucket: <AuditBucketName output of the slop2ship stack>
+#   - component: $CI_SERVER_FQDN/your-group/slop2ship-ci/uat@0.1.0
+#     inputs:
+#       cdk_dir: infra
+#       stacks: MyApp-uat
+#       deploy_role_arn: arn:aws:iam::222222222222:role/slop2ship-app-uat-deploy
 
 unit-tests:
   stage: test
@@ -39,6 +48,43 @@ unit-tests:
   script:
     - npm ci --ignore-scripts
     - npm test
+
+# Build once. UAT and production both take this artifact, so production gets exactly what people tried.
+# Do not build again in a deploy job. What differs between the two is settings, not files.
+build:
+  stage: build
+  tags: [slop2ship]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  script:
+    - ./scripts/build.sh
+    - find dist -type f -print0 | sort -z | xargs -0 sha256sum > build.sha256
+  artifacts:
+    paths: [dist/, build.sha256]
+    expire_in: 90 days
+
+# The user acceptance test: its own step, its own environment. The product owner tries the build here and accepts
+# the card on the board. AI and developers cannot accept it.
+deploy-uat:
+  stage: deploy
+  tags: [slop2ship-deploy]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      when: manual
+  allow_failure: false
+  resource_group: slop2ship-deploy-uat
+  environment:
+    name: uat
+    deployment_tier: staging
+  needs:
+    - job: build
+    - job: unit-tests
+      artifacts: false
+    - job: slop2ship-migrate-uat
+      optional: true
+  script:
+    - sha256sum --check --strict --quiet build.sha256
+    - ./scripts/deploy.sh uat
 
 # Any host. Change the script, and keep the rest: a protected runner, a manual start on the
 # default branch only, and an environment that a release approver opens (gate G5).
@@ -53,8 +99,13 @@ deploy-production:
   environment:
     name: production
   needs:
-    - job: unit-tests
+    - job: build
+    - job: deploy-uat
+      artifacts: false
     - job: slop2ship-migrate-production
       optional: true
   script:
-    - ./scripts/deploy.sh
+    # Stops here until the product owner accepted this build (HS-605).
+    - /opt/slop2ship/venv/bin/python /opt/slop2ship/share/harness/gitlab/scripts/check_uat.py --uat-environment uat --environment production --ai-account ai-claude-code
+    - sha256sum --check --strict --quiet build.sha256
+    - ./scripts/deploy.sh production

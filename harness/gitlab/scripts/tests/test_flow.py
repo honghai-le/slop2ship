@@ -95,6 +95,13 @@ class MoveTest(unittest.TestCase):
         self.move()
         self.assertEqual(self.gitlab.writes, [])
 
+    def test_only_an_accepted_user_test_goes_to_the_release(self) -> None:
+        for iid, who in ((5, "po"), (6, "ai-bot")):
+            card = Card().to_develop().move("flow-bot", "phase::develop", "phase::uat").approve(who)
+            self.gitlab.card(iid, ["phase::uat", "status::approved", "type::feature"], card.events)
+        self.move()
+        self.assertEqual(self.gitlab.writes, [(5, ["phase::release", "status::todo"], ["phase::uat", "status::approved"])])
+
     def test_the_move_keeps_the_approval(self) -> None:
         card = Card().to_design().approve("architect")
         self.gitlab.card(5, ["phase::design", "status::approved", "type::feature"], card.events)
@@ -116,7 +123,8 @@ class MoveTest(unittest.TestCase):
             ("phase::develop", [merge_request(1, state="closed")], None),
             ("phase::qa", [merge_request(1, pipeline="failed")], None),
             ("phase::review", [merge_request(1, pipeline="running")], None),
-            ("phase::review", [merge_request(1, state="merged")], ["phase::release", "status::in-review"]),
+            ("phase::review", [merge_request(1, state="merged")], ["phase::uat", "status::in-review"]),
+            ("phase::uat", [merge_request(1, state="merged")], None),
             ("phase::release", [merge_request(1, state="merged")], None),
         ]:
             with self.subTest(phase=phase, mrs=mrs):

@@ -23,7 +23,9 @@ approved, next to design and development, and it must be ready "before" a later 
 that phase gets a new approval, what was written earlier is old.
 
 A gate can name a "document": the spec or the design, posted as a comment that starts with a heading
-such as "# Design: ...". The approved version is the newest one that was there at the approval.
+such as "# Design: ...". A gate can list "approvers": then only the approval of these people counts.
+A gate with "after_merge" (the user acceptance test) is checked before the production release, not before
+the merge. The approved version is the newest one that was there at the approval.
 
 Standard library only.
 """
@@ -90,6 +92,7 @@ class Board:
         self.waiting: str = data["waiting_status"]
         self.blocked: str = data.get("blocked_status") or ""
         self.gates: List[Dict[str, Any]] = data["gates"]
+        self.approvers = {g["phase"]: {a.lower() for a in g.get("approvers") or []} for g in self.gates}
         self.moves: Dict[str, Dict[str, Any]] = {m["when"]: m for m in data.get("moves") or []}
         self.person_only = [entry["name"] for entry in self.labels if entry["set_by"] == "person"]
         # A side task with one of these statuses is written: it waits for a reader, or a person already said yes.
@@ -137,6 +140,9 @@ class Board:
         for gate in gates:
             if gate.get("phase") not in phases or not gate.get("id") or not gate.get("title"):
                 out.append("gate %s: needs an id, a title and one of the phases" % gate.get("id"))
+            people = gate.get("approvers") or []
+            if not isinstance(people, list) or not all(isinstance(p, str) and re.fullmatch(r"[\w.-]+", p) for p in people):
+                out.append("gate %s: approvers must be a list of GitLab usernames, without @" % gate.get("id"))
             if "document" in gate and not str(gate["document"] or "").strip():
                 out.append("gate %s: document must be the first word of the heading, for example Design" % gate.get("id"))
         for task in data.get("tasks") or []:
@@ -194,6 +200,8 @@ class Board:
                     continue
                 if is_ai:
                     h.reasons[phase] = "%s was set by the AI account @%s, which does not count" % (self.approved, who)
+                elif self.approvers.get(phase) and who.lower() not in self.approvers[phase]:
+                    h.reasons[phase] = "@%s set %s, but is not one of the approvers of this gate" % (who, self.approved)
                 else:
                     h.approvals[phase] = Approval(who, step, changes[0][0])
             elif self.approved in removed and not moved and phase and h.approvals.pop(phase, None):
@@ -219,12 +227,17 @@ class Board:
         return next((p for p in later if not self.short_path(h, labels, p)), None)
 
     def check(self, events: Sequence[Dict[str, Any]], labels: Sequence[str], ai_accounts: Set[str],
-              mr_author: str = "", critical: bool = False) -> Tuple[List[str], List[str]]:
-        """What people approved on this issue, and what is still missing. A critical change has no short path."""
+              mr_author: str = "", critical: bool = False, after_merge: bool = False) -> Tuple[List[str], List[str]]:
+        """What people approved on this issue, and what is still missing. A critical change has no short path.
+
+        ``after_merge``: check the gates between the merge and the production release instead.
+        """
         h = self.replay(events, ai_accounts)
         done: List[str] = []
         missing: List[str] = []
         for gate in self.gates:
+            if bool(gate.get("after_merge")) != after_merge:
+                continue
             phase, what = gate["phase"], "%s %s" % (gate["id"], gate["title"])
             approval = h.approvals.get(phase)
             if approval and gate.get("second_person") and approval.who.lower() == mr_author.lower():

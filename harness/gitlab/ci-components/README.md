@@ -1,11 +1,13 @@
 # slop2ship CI components
 
-Four GitLab CI/CD components. Copy this folder into its own GitLab project (for example `your-group/slop2ship-ci`) so that `templates/` is at the project root, publish it in the CI/CD catalog, and tag releases.
+GitLab CI/CD components. Copy this folder into its own GitLab project (for example `your-group/slop2ship-ci`) so that `templates/` is at the project root, publish it in the CI/CD catalog, and tag releases.
 
 | Component | Where it runs | What it does |
 |---|---|---|
 | `verify` | Every project, injected by the pipeline execution policy | MR checks (`check_mr.py`), secret scan, injection scan, and the repository's verify command |
 | `release` | Each project that deploys with AWS CDK | `cdk diff` on MRs, then a plan and a manual deployment in a protected environment, with a release record in the audit bucket |
+| `uat` | The same project | Deploys the same build to the user acceptance test. Production stays closed until the product owner accepted it (`check_uat.py`) |
+| `migrate` | Each project with a database | Runs the migrations after a person approved, once for each environment |
 | `decision-export` | One audit project per group, on a daily schedule | Copies approvals, merges, board and slop2ship labels, overrides and deployment approvals to the audit bucket |
 | `flow` | The same audit project, on schedules | Moves board cards after a person decided, and reports where work waits ([docs/board.md](../../../docs/board.md#let-the-cards-move-themselves)) |
 

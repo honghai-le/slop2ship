@@ -139,7 +139,7 @@ class Api:
         self.base, self.token = base.rstrip("/"), token
         self.opener = opener or (lambda req: urllib.request.urlopen(req, timeout=30))
 
-    def get(self, path: str) -> Any:
+    def get(self, path: str, one_page: bool = False) -> Any:
         url, items = self.base + "/" + path.lstrip("/"), None
         for _ in range(MAX_PAGES):
             req = urllib.request.Request(url, headers={"PRIVATE-TOKEN": self.token, "Accept": "application/json"})
@@ -149,7 +149,7 @@ class Api:
             if not isinstance(data, list):
                 return data
             items = (items or []) + data
-            if not next_page:
+            if not next_page or one_page:
                 return items
             parts = urllib.parse.urlsplit(url)
             query = dict(urllib.parse.parse_qsl(parts.query))
@@ -479,7 +479,7 @@ def run_checks(env: Dict[str, str], cwd: str, args: argparse.Namespace, api: Opt
     findings += check_description(description, truncated)
     refs = issue_refs(description, project_path)
     if not refs:
-        findings.append(Finding("HS-004", "block", "the MR does not link an issue (for example 'Closes #123')"))
+        findings.append(Finding("HS-004", "block", "the MR does not link an issue (for example 'Related to #123')"))
     elif args.issue_check != "off":
         level = "block" if args.issue_check == "required" else "warn"
         if not api:

@@ -499,11 +499,11 @@
           "work-items create",
           "work-items update"
         ],
-        "args_regex": "(?i)(?:phase::analyze|phase::design|phase::develop|phase::qa|phase::review|phase::release|status::approved|status::done)(?![\\w-])|ship-override-",
+        "args_regex": "(?i)(?:phase::analyze|phase::design|phase::develop|phase::qa|phase::review|phase::uat|phase::release|status::approved|status::done)(?![\\w-])|ship-override-",
         "decision": "deny",
         "rule_id": "HS-001",
         "severity": "high",
-        "reason": "These labels are human decisions: phase::analyze, phase::design, phase::develop, phase::qa, phase::review, phase::release, status::approved, status::done, ship-override-*. A person sets them in GitLab, so GitLab records who decided. You may set the other board labels after the user confirms.",
+        "reason": "These labels are human decisions: phase::analyze, phase::design, phase::develop, phase::qa, phase::review, phase::uat, phase::release, status::approved, status::done, ship-override-*. A person sets them in GitLab, so GitLab records who decided. You may set the other board labels after the user confirms.",
         "generated_from": "rulebook/labels.json"
       },
       {
@@ -1463,11 +1463,11 @@
               "update_*",
               "reply_to_*"
             ],
-            "any_string_matches": "(?i)(?:phase::analyze|phase::design|phase::develop|phase::qa|phase::review|phase::release|status::approved|status::done)(?![\\w-])|ship-override-",
+            "any_string_matches": "(?i)(?:phase::analyze|phase::design|phase::develop|phase::qa|phase::review|phase::uat|phase::release|status::approved|status::done)(?![\\w-])|ship-override-",
             "decision": "deny",
             "rule_id": "HS-001",
             "severity": "high",
-            "reason": "These labels are human decisions: phase::analyze, phase::design, phase::develop, phase::qa, phase::review, phase::release, status::approved, status::done, ship-override-*. A person sets them in GitLab, so GitLab records who decided. You may set the other board labels after the user confirms.",
+            "reason": "These labels are human decisions: phase::analyze, phase::design, phase::develop, phase::qa, phase::review, phase::uat, phase::release, status::approved, status::done, ship-override-*. A person sets them in GitLab, so GitLab records who decided. You may set the other board labels after the user confirms.",
             "generated_from": "rulebook/labels.json"
           }
         ]

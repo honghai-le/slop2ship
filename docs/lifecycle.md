@@ -1,6 +1,6 @@
 # Lifecycle: from intake to release
 
-**Machines do the work that repeats. People make five decisions.** Between two decisions there is no other
+**Machines do the work that repeats. People make six decisions.** Between two decisions there is no other
 approval: a person starts the AI, the AI writes, CI checks, and a bot moves the card.
 
 ```mermaid
@@ -13,9 +13,11 @@ flowchart LR
   A -->|G1, short path| C
   C --> D[5 QA<br/>automatic]
   T --> D
-  U -->|try on staging| F
+  U -->|what to try| V
   D --> E[6 Merge request]
-  E -->|G4 merge| F[7 Release]
+  E -->|G4 merge| V[7 User acceptance test]
+  V -->|UAT accept| F[8 Release]
+  V -->|not right| C
   F -->|G5 deploy| G[Operate]
   G -->|failure + human feedback| H[Learn]
   H -->|G6 change the harness| A
@@ -34,7 +36,8 @@ Where these stages come from, and what we took from Microsoft, Meta, Anthropic a
 | **4 Develop** | Write tests and code, run `verify.sh` and a security check until both are clean, open a **draft** | The guard checks every command. AI works on `ai/` branches only and cannot change its own rules (HS-003) | Code runs in a container with no network, no keys and a time limit ([containment.md](containment.md)). The database is a test copy for one run, and its user cannot drop a table (HS-306). Secrets are blocked (HS-101) | No approval. The developer who asked reads the draft and marks it ready |
 | **5 QA** | CI runs tests, secret scan, injection scan and the merge request checks. AI maps each acceptance criterion and each test case to a test | Skipped or weakened tests (HS-404) and migrations that delete data (HS-604) block the merge. The group's pipeline policy adds these jobs, so a project cannot remove them | The jobs have no deploy credentials. A secret in a file blocks the merge; a hidden instruction gives a warning | No approval. AI fixes a failed check. To accept it as it is, a person who is not the author adds an override label |
 | **6 Merge request** | GitLab Duo reviews against the rulebook. AI sums up the change and the risks, and drafts fixes for review comments | Protected branch. The author and the committers cannot approve | GitLab Duo can only comment. With AWS CDK, `cdk diff` shows every permission and network change (HS-304) | **G4** Code owners review and merge |
-| **7 Release** | List the migrations, draft release notes, checks and rollback. With AWS CDK: build the plan and its `cdk diff` | Migrations run before the code, each in its own job. With AWS CDK, the job deploys exactly the plan that was reviewed (checksums) | The real database login and the deploy keys exist only in the approved job. With AWS: a short-lived role, no stored keys | **G5** Release approver approves the migrations and the deployment |
+| **7 User acceptance test** | Write what to try, in the words of the user. Write down the results that people report | Production stays closed until the product owner accepted each change, and it gets the same build that people tried (HS-605) | A separate environment with its own role. AI cannot accept. The author of the merge request cannot accept either | **UAT** Product owner accepts |
+| **8 Release** | List the migrations, draft release notes, checks and rollback. With AWS CDK: build the plan and its `cdk diff` | Migrations run before the code, each in its own job. With AWS CDK, the job deploys exactly the plan that was reviewed (checksums) | The real database login and the deploy keys exist only in the approved job. With AWS: a short-lived role, no stored keys | **G5** Release approver approves the migrations and the deployment |
 | **Learn** | Write a failure record, suggest a cause and a change with evidence | AI cannot change the harness (HS-003). Each change says how to measure it | Alarms and the kill switch stop AI. Only a person turns it on again | **G6** Harness owners decide |
 
 Each stage has one skill in Claude Code (`plugins/slop2ship`) and one steering file in Kiro (`harness/kiro/steering`)
@@ -48,10 +51,11 @@ A stage waits only when it needs the result of another one:
 | --- | --- | --- |
 | Design | The approved spec (G2) | Test cases, acceptance checks |
 | **Test cases** | The approved spec (G2) | Design, Develop |
-| **Acceptance checks** (what the customer tries on staging) | The approved spec (G2) | Everything until the release |
+| **Acceptance checks** (what the product owner tries) | The approved spec (G2) | Everything until the user acceptance test |
 | Develop | The approved design (G3) | Test cases, acceptance checks |
 | QA of the merge request | The code and the test cases | |
-| Release | The merge, and the acceptance checks tried on staging | |
+| User acceptance test | The merge, the acceptance checks, and the build in the UAT environment | Development of the next change |
+| Release | The acceptance by the product owner | |
 
 **What may start from a draft.** Some work changes nothing and is cheap to correct, so it does not have to wait:
 
@@ -75,7 +79,7 @@ again, and CI warns in the merge request (HS-402). A new design does not make th
 
 **What slop2ship cannot see:** a spec or a design that is a file in the repository and changes after its approval, and whether it was
 really another session that wrote the test cases. Missing or old test cases give a warning, not a block: the code owners decide.
-No tool checks the acceptance checks. The release packet shows them to the person who approves the release.
+No tool reads the results of the acceptance checks. CI checks only that the product owner accepted the change.
 
 To change the graph, edit `tasks` in [`rulebook/labels.json`](../rulebook/labels.json): [board.md](board.md#use-your-own-names).
 
@@ -83,8 +87,8 @@ To change the graph, edit `tasks` in [`rulebook/labels.json`](../rulebook/labels
 
 | Path | For | Decisions |
 | --- | --- | --- |
-| **Short** | `type::bug`, `type::chore` | G1 accept, G4 merge, G5 release |
-| **Full** | `type::feature`, `type::spike` | G1, G2 spec, G3 design, G4, G5 |
+| **Short** | `type::bug`, `type::chore` | G1 accept, G4 merge, UAT, G5 release |
+| **Full** | `type::feature`, `type::spike` | G1, G2 spec, G3 design, G4, UAT, G5 |
 
 If every change gets the same amount of review, review becomes the new bottleneck. But a small change is not
 always a safe change, so the short path ends when:
@@ -105,6 +109,7 @@ take which path is your choice, in [`rulebook/labels.json`](../rulebook/labels.j
 | G2 | Approve the spec (full path) | Tech lead | `status::approved` in `phase::analyze` |
 | G3 | Approve the design (full path) | Architect or tech lead, not the author of the merge request | `status::approved` in `phase::design` |
 | G4 | Merge | Code owners, not the author | Protected branch, code owner approval, approval policy |
+| UAT | Accept the change after trying it | Product owner, not the author | `status::approved` in `phase::uat`; `check_uat.py` stops the production job without it |
 | G5 | Run migrations and deploy | Release approvers | Protected environment with approval rules; manual jobs `slop2ship-migrate-…` and deploy |
 | G6 | Change rules, CI or policies | Harness owners | CODEOWNERS on the harness repository; HS-003 |
 
@@ -128,6 +133,7 @@ Every handover has two directions. The names are roles, not job titles: one pers
 | Develop | Developer, with AI | | The designer: `phase::design`, or the analyst: `phase::analyze` |
 | QA | QA, with AI | | The developer |
 | Merge request | Developer | Code owners (G4) | The developer |
+| User acceptance test | Product owner, with checks that AI prepared | Product owner (UAT) | A bug: the developer. A gap: the analyst. A new wish: a new card |
 | Release | Release team | Release approvers (G5) | The developer. A failed release also gets a failure record |
 
 - **One person follows up.** It is the assignee of the card, in every stage. This person does not have to do the work or to decide; they make sure
@@ -136,6 +142,35 @@ Every handover has two directions. The names are roles, not job titles: one pers
 - **Sending back is normal.** Ask one question, with two to four answers to choose from and a suggestion, and set `status::blocked`. The report lists these
   cards under "Sent back, waiting for an answer". If the spec or the design has to change, a person moves the card back, and it needs a new approval.
 - **The answer goes into the issue,** the spec or the design, not only into a chat.
+
+## The user acceptance test is its own step
+
+It is separate from the build and from the release, because other people do it: the **product owner**, the person who asked for the work or speaks for
+the users.
+
+1. After the merge, the card goes to `phase::uat`. The pipeline puts the build into the UAT environment.
+2. The `uat` skill writes what to try. The product owner tries it and sets `status::approved`, or sends it back.
+3. The production job starts with `check_uat.py`. It stops unless **the same commit** ran in the UAT environment and **every** merge request since the last
+   release was accepted there after its deployment.
+
+**Build once.** The build of one pipeline goes to UAT and then to production, with checksums. Nothing is built again in between. With AWS CDK the `uat` and
+`release` components do this. For another host, see the example in [`templates/repo/.gitlab-ci.yml`](../templates/repo/.gitlab-ci.yml).
+
+**Limits.** CI knows that a person accepted, not how carefully they tried it. Settings that differ between the environments are not tested. A merge request
+without an issue cannot be accepted, so it stops the release. For an emergency, a person who is not the author adds `ship-override-HS-605`.
+
+## Who may decide
+
+Each gate in [`rulebook/labels.json`](../rulebook/labels.json) has a `role` and a list `approvers`. Fill in GitLab usernames, and only their approval counts:
+
+```json
+{"id": "UAT", "phase": "phase::uat", "role": "Product owner", "approvers": ["user-one", "user-two"]}
+```
+
+An empty list means any person, but never an AI account. Do this in your own copy, not in a public one: usernames are personal data. For the merge (G4) use
+`CODEOWNERS`, and for the release (G5) the approvers of the protected environment (`harden-project.sh --approver-group-id`).
+
+To use another name than "product owner", replace the words in `rulebook/labels.json`, `docs/` and `plugins/slop2ship/skills/`, then run `python3 tools/render.py`.
 
 ## The work that no person does by hand
 
@@ -196,7 +231,7 @@ We used three articles by Anthropic as a reference:
 | Design | Design |
 | Build | Develop |
 | Test | QA |
-| Deploy | Merge request, Release |
+| Deploy | Merge request, User acceptance test, Release |
 | Maintain | Operate (alarms, kill switch), Learn |
 
 What we took from them:

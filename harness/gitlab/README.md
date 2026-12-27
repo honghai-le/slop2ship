@@ -4,8 +4,8 @@ GitLab is where people make the decisions, so it holds the hard boundaries: prot
 
 | Folder | What it is |
 |---|---|
-| [`ci-components/`](ci-components) | The `verify`, `migrate`, `flow`, `release` (AWS CDK) and `decision-export` (AWS audit bucket) CI components |
-| [`scripts/`](scripts) | The Python scripts the components run: `check_mr.py`, `board.py`, `release_record.py`, `export_decisions.py`, `flow.py`, with tests |
+| [`ci-components/`](ci-components) | The `verify`, `migrate`, `flow`, `release` and `uat` (AWS CDK) and `decision-export` (AWS audit bucket) CI components |
+| [`scripts/`](scripts) | The Python scripts the components run: `check_mr.py`, `check_uat.py`, `board.py`, `release_record.py`, `export_decisions.py`, `flow.py`, with tests |
 | [`security-policies/`](security-policies) | A pipeline execution policy that injects the verify jobs into every pipeline, and an approval policy (Ultimate) |
 | [`setup/harden-project.sh`](setup/harden-project.sh) | Sets and checks one project's settings. A person with the Owner role runs it. |
 | [`duo/`](duo) | GitLab Duo review instructions, generated from the rulebook |
@@ -20,7 +20,7 @@ GitLab is where people make the decisions, so it holds the hard boundaries: prot
 
    | Variable | Settings | Used by | Token |
    |---|---|---|---|
-   | `SLOP2SHIP_READ_API_TOKEN` | masked and hidden, **not** protected | `check_mr.py` reads label events and the linked issue | A bot with the Reporter role and only the `read_api` scope. It must be readable in MR pipelines, which run on unprotected branches, so give it nothing that writes. |
+   | `SLOP2SHIP_READ_API_TOKEN` | masked and hidden, **not** protected | `check_mr.py` and `check_uat.py` read label events and the linked issue | A bot with the Reporter role and only the `read_api` scope. It must be readable in MR pipelines, which run on unprotected branches, so give it nothing that writes. |
    | `SLOP2SHIP_EXPORT_TOKEN` | masked, hidden, protected | `export_decisions.py` in the audit project | A group access token with the Reporter role and the `read_api` scope. Audit events need the Owner role; without it the export records that they were skipped. |
    | `SLOP2SHIP_FLOW_TOKEN` | masked, hidden, protected | `flow.py` in the audit project | A group access token with the Reporter role. Scope `read_api` for the report; `api` if it also moves cards. Add its username to `ai_accounts`. |
 
@@ -36,6 +36,7 @@ GitLab is where people make the decisions, so it holds the hard boundaries: prot
 | G2 spec | Approve the spec | Tech lead | `status::approved` in `phase::analyze`; `check_mr.py` checks who set it and records which version |
 | G3 design | Approve the design | Architect or tech lead, not the MR author | `status::approved` in `phase::design`; `check_mr.py` checks who set it and records which version |
 | G4 merge | Approve and merge | Code owners | Protected branch, code owner approval, approval policy, no approval by author or committers |
+| UAT | Accept the change after trying it | Product owner, not the MR author | `status::approved` in `phase::uat`; the production jobs run `check_uat.py` |
 | G5 release | Approve the migrations and the deployment | Release approvers | Protected environment with approval rules; the jobs `slop2ship-migrate-<environment>` and deploy are manual, migrations first |
 | G6 harness | Change rules, CI, policies | Harness owners | CODEOWNERS, `check_mr.py` HS-003 |
 

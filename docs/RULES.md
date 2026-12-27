@@ -44,6 +44,7 @@ The *enforced by* column says which layer makes the rule hold. Text an agent rea
 | [HS-602](#hs-602) | Every release has a rollback plan | warn | skills |
 | [HS-603](#hs-603) | Migrations need an owner and a backout step | warn | duo-review |
 | [HS-604](#hs-604) | No migration that deletes data without a person's decision | block | ci, duo-review |
+| [HS-605](#hs-605) | User acceptance test before production | block | ci, skills |
 | [HS-701](#hs-701) | Learn from failures with human feedback | warn | skills, lab |
 
 ## Rules
@@ -445,6 +446,16 @@ What reviewers check (migrations files):
 > Flag migrations that delete data (drop, truncate, delete without a condition) or that rewrite a column so that old values are lost.
 
 Enforced by: GitLab CI verify component; GitLab Duo code review instructions.
+
+### HS-605
+
+**User acceptance test before production** (block)
+
+What the agent is told:
+
+> The product owner tries each change in the test environment and accepts it. Only then it may go to production, as the same build. You prepare the acceptance checks and write down the results that people report. You never say that a check passed, and you never accept.
+
+Enforced by: GitLab CI verify component; slop2ship skills and steering.
 
 ### HS-701
 
