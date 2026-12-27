@@ -21,6 +21,18 @@
 **Data class of the repositories touched:** <!-- public / internal / confidential, from .ai-policy.json -->
 **Type:** <!-- type::feature / type::bug / type::chore / type::spike. Bugs and chores take the short path; features and spikes need an approved spec and design. -->
 
+## People
+
+**Asked by:** <!-- who answers questions about the goal -->
+**Decides:** <!-- who accepts this issue -->
+**Follows up:** <!-- one person who makes sure that it moves. Make this person the assignee. -->
+
+## Open questions
+
+<!-- One question each, with two to four answers to choose from and a suggestion. Write the answer here when it comes. -->
+
+-
+
 ## Related
 
 <!-- Duplicates, linked issues and MRs, service pages in the knowledge base -->

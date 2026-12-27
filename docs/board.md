@@ -49,7 +49,7 @@ Add the `flow` CI component to a schedule in your audit project
 - **`SLOP2SHIP_FLOW=move`**, every 15 minutes for example. A person sets `status::approved`; the job moves the card to the
   next phase and sets `status::todo` there. Later the card follows its MR. It moves cards forward only.
   When the spec of a card got a new approval, or the card went back, its test cases and acceptance checks go back to `status::todo`.
-- **`SLOP2SHIP_FLOW=report`**, once a week. It lists what waits for a person, what can start now next to the main work, the phase where work waits longest (your
+- **`SLOP2SHIP_FLOW=report`**, once a week. It lists what waits for a person and who follows it up (the assignee), what was sent back with a question (`status::blocked`), what can start now next to the main work, the phase where work waits longest (your
   bottleneck), the time from accepted to closed, and the share of merged MRs that were reverts.
 
 The job cannot approve anything. Its account must be one of the `ai_accounts` or it refuses to run, so its labels never
@@ -70,6 +70,9 @@ counts only when:
 4. **the card did not go back.** Moving a card back cancels the approval of that phase and of every
    later phase;
 5. **for the design, the person is not the MR author.**
+
+The approval belongs to the version that was there at that moment. The CI report names it, and CI warns when it changed later
+([lifecycle.md](lifecycle.md#gates)).
 
 If you move cards by hand: set `status::approved`, then drag the card to the next list, then set
 `status::todo` there. Do not set `status::todo` before you move the card: slop2ship reads that as
@@ -111,12 +114,13 @@ To add or remove a value, edit `labels.json` and run `python3 tools/render.py`:
 - `phases` must be in the order of your board, because "earlier" and "later" depend on it;
 - `path` on a type is `full` or `short`;
 - `gates` lists the approvals CI asks for. Each one is `status::approved` in one phase. `full_path_only` means that types
-  on the short path do not need it, and `second_person` that the MR author cannot give it;
+  on the short path do not need it, `second_person` that the MR author cannot give it, and `document`
+  the first word of the heading of the comment that is approved there, for example `Design` for `# Design: login limit`;
 - `tasks` lists the work that runs next to the card. `needs` is the approval it waits for, `before` the phase that uses it, `title`
   the start of its title, and `not_for` the types that do not need it. With a `rule`, CI warns when it is missing or old. Delete a
   task that you do not want;
-- `moves` says where the `flow` job puts a card, and `waiting_status` which status means "a person must decide". Delete a
-  move that you do not want.
+- `moves` says where the `flow` job puts a card, `waiting_status` which status means "a person must decide", and `blocked_status` which one
+  means "sent back with a question". Delete a move that you do not want.
 
 `render.py --check` runs in CI. It fails when a file uses a board label that `labels.json` does not define.
 

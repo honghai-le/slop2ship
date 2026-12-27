@@ -41,6 +41,8 @@ The issue is a card on the GitLab board. `phase::â€¦` says the stage, `status::â
 6. **Merge request:** open a **draft** MR with the label `ship::ai-assisted` that links the issue (`Closes #<issue>`) and holds a decision packet. A human marks it ready, reviews it and merges it. Never set `status::approved`, move a card to the next phase or add an override label (`ship-override-*`): people do that. After the user confirms, you may set `status::in-progress`, `status::in-review` or `status::blocked`.
 7. **Release:** prepare release notes, the `cdk diff` summary and a rollback plan. A human approves the deployment in GitLab.
 
+**When something is unclear:** ask one question with two to four answers to choose from, and your suggestion. If the result of an earlier stage is wrong, send it back; do not repair it silently. After an approval, do not edit the spec or the design: a person moves the card back first.
+
 **GitLab text:** never start a line with `/` in an issue, MR or comment. GitLab runs it as a quick action (for example `/merge`) with the account that posts it.
 
 <!-- slop2ship:rules:start -->

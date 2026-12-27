@@ -27,4 +27,7 @@ Write each one so a test can prove it. Use "When <event>, the system shall <resp
 
 ## Open questions
 
-- <question> — <who can answer>
+- **<question>** for <who can answer>
+  1. <answer>: <what it means>
+  2. <answer>: <what it means>
+  - Suggestion: <number>, because <reason>. Answer: <open, or the answer with name and date>
