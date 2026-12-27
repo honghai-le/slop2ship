@@ -1,0 +1,21 @@
+{
+  "name": "jobs",
+  "timeout_seconds": 30,
+  "max_output_chars": 60000,
+  "encoding": "utf-8",
+  "environment": {},
+  "tools": [
+    {
+      "name": "list_jobs",
+      "description": "The state of all jobs in one job group.",
+      "command": ["/opt/scheduler/bin/job-status", "--group", "{group}"],
+      "parameters": {"group": {"description": "Name of the job group", "pattern": "[A-Za-z0-9_]{1,64}"}}
+    },
+    {
+      "name": "get_job_log",
+      "description": "The log of the last run of one job.",
+      "command": ["/opt/scheduler/bin/job-log", "--job", "{job}"],
+      "parameters": {"job": {"description": "Name of the job", "pattern": "[A-Za-z0-9_]{1,64}"}}
+    }
+  ]
+}
