@@ -1,0 +1,9 @@
+{
+  "id": "example-login-limit",
+  "note": "An example with made-up commits. Replace it with your own finished issues, in your own copy.",
+  "task": "Lock an account for 15 minutes after five wrong passwords. AC-1: When a user enters a wrong password five times, the system shall refuse further tries for 15 minutes. AC-2: When the 15 minutes are over, the system shall accept the right password again.",
+  "start": "0000000000000000000000000000000000000001",
+  "solution": "0000000000000000000000000000000000000002",
+  "test_files": ["tests/test_login_limit.py"],
+  "check": ["ship-sandbox", "--", "./scripts/verify.sh"]
+}

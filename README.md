@@ -62,6 +62,7 @@ flowchart LR
   E -->|G4 merge| V[7 User acceptance test]
   V -->|UAT accept| F[8 Release]
   F -->|G5 deploy| G[Operate]
+  G -->|incident, alert| A
   G -->|failure + feedback| H[Learn]
   H -->|G6 change the harness| A
 ```
@@ -117,11 +118,13 @@ stopped step by step.
 | Kill switch | On each machine, or for one session | One switch for all AI, and alarms that can turn it on |
 | Guard, sandboxes, MCP proxy, GitLab gates, skills, bottleneck tools | The same | The same |
 
-## Where it goes next
+## Also in the box
 
-**Code mode:** instead of calling MCP tools one by one, the model writes one small script, and the script calls them from the sandbox. Large
-company data stays out of the context, and you keep your MCP servers. The limits are built, the connection is not:
-[docs/code-mode.md](docs/code-mode.md).
+- **Connectors:** read-only settings for ServiceNow, Datadog, Redmine and a job scheduler. Off until you add them: [harness/mcp](harness/mcp/README.md).
+- **Code mode:** the model writes one small script, and the script calls your MCP servers from the sandbox. Large company data stays out of the
+  context, and you keep your MCP servers. Off until you turn it on for a server: [docs/code-mode.md](docs/code-mode.md).
+- **From production back to a case:** the `operate` skill reads incidents, alerts and failed jobs, and drafts issues. A person confirms each one.
+- **Test the AI setup:** run it again on finished issues before and after a change: [lab](lab/README.md#does-a-change-to-the-setup-help).
 
 ## Repository map
 
@@ -133,10 +136,10 @@ company data stays out of the context, and you keep your MCP servers. The limits
 | [`tools/rename_labels.py`](tools/rename_labels.py) | Changes the board label names to yours, everywhere |
 | [`tools/add_mcp.py`](tools/add_mcp.py) | Connects any MCP server of yours, read-only, or removes one |
 | [`guard/`](guard/) | `ship-guard`: hooks, MCP proxy, audit log, kill switch. `ship-sandbox`: runs code in a throwaway container (Python 3.9+, no dependencies) |
-| [`plugins/slop2ship/`](plugins/slop2ship/) | Claude Code plugin: one skill per stage, and `bottleneck` |
-| [`harness/`](harness/) | Claude Code, Kiro, GitLab and install files |
+| [`plugins/slop2ship/`](plugins/slop2ship/) | Claude Code plugin: one skill per stage, `operate` and `bottleneck` |
+| [`harness/`](harness/) | Claude Code, Kiro, GitLab, MCP connectors and install files |
 | [`templates/repo/`](templates/repo/) | Files each application repository gets |
-| [`lab/`](lab/) | Find the bottleneck, failure records, schema and report |
+| [`lab/`](lab/) | Find the bottleneck, test the AI setup, failure records, schema and report |
 | [`knowledge/`](knowledge/) | Import of company documents, knowledge base templates and checker |
 | [`infra/`](infra/), [`scripts/aws/`](scripts/aws/) | AWS add-on: CDK stack, responder Lambda, kill switch, Bedrock logging, audit shipping |
 
