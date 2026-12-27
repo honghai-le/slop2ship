@@ -28,7 +28,7 @@ everything that waits for a person.
 | `phase::qa` | | No approval. CI checks the MR | The pipeline passed |
 | `phase::review` | G4 | Code owners approve and merge | The merge |
 | `phase::uat` | UAT | Product owner: `status::approved` | The approval |
-| `phase::release` | G5 | Release approvers approve the deployment | A person sets `status::done` |
+| `phase::release` | G5 | Release approvers approve the deployment | A person sets `status::done` after the production check |
 
 Bugs and chores take the **short path**: from `phase::intake` straight to `phase::develop`
 ([lifecycle.md](lifecycle.md#two-paths-so-that-small-work-stays-small)).
@@ -37,7 +37,7 @@ From `phase::develop` on, GitLab has stronger controls than a label (draft MRs, 
 environments). There the labels only show progress.
 
 Write `Related to #5` in the MR, not `Closes #5`. `Closes` closes the issue when the MR merges, and the `flow` job moves only open cards,
-so the card would never reach the user acceptance test. Close the issue after the deployment.
+so the card would never reach the user acceptance test. Close the issue after the production check.
 
 The AI may set `status::in-progress` and `status::in-review`. The second one means "ready, a person must decide".
 It is the most the AI can do, and only after the user confirms. In Kiro the guard cannot ask, so the user sets it.

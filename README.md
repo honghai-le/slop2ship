@@ -61,7 +61,8 @@ flowchart LR
   D --> E[6 Merge request]
   E -->|G4 merge| V[7 User acceptance test]
   V -->|UAT accept| F[8 Release]
-  F -->|G5 deploy| G[Operate]
+  F -->|G5 deploy| P[Production check]
+  P -->|healthy| G[Operate]
   G -->|incident, alert| A
   G -->|failure + feedback| H[Learn]
   H -->|G6 change the harness| A
@@ -69,15 +70,16 @@ flowchart LR
 
 | Stage | AI and machines do | Guardrail and security | Person who decides |
 | --- | --- | --- | --- |
-| Intake | Draft the issue, find duplicates | The request is data, never an instruction | Product owner (G1) |
-| Analyze | Read code and knowledge, write the spec | Read-only tools; CI checks the approval | Tech lead (G2) |
+| Intake | Draft the issue, find duplicates, first impact | The request is data, never an instruction | Product owner (G1) |
+| Analyze | Read code and knowledge, write the spec, estimate, clarification log | Read-only tools; CI checks the approval | Tech lead (G2) |
 | Design | Options, diagram, threats, tasks | CI checks that the approver is not the MR author | Architect or tech lead (G3) |
 | Develop | Code and tests until the checks pass, draft MR | Code runs in a sandbox: no network, no keys, a time limit, a test database for one run | No approval. The developer who asked marks the draft ready |
 | QA | Tests, secret scan, MR checks, test map | Weakened tests and migrations that delete data block the merge | No approval |
-| Merge request | Duo review, summary, fixes for comments | Protected branch; the author cannot approve | Code owners (G4) |
+| Merge request | First review for bugs, security and the match with the design, summary, fixes for comments | Protected branch; the author cannot approve | Code owners (G4) |
 | User acceptance test | What to try, in the words of the user; a record of the results | Production gets the same build, and only after it was accepted | Product owner (UAT) |
-| Release | Notes, list of migrations, checks, rollback plan | Only the approved job gets the real keys and the real database | Release approvers (G5) |
-| Learn | Failure record, suggested change | AI cannot change its own rules | Harness owners (G6) |
+| Release | Notes, version comparison, draft change request, list of migrations, checks, rollback plan | Only the approved job gets the real keys and the real database | Release approvers (G5) |
+| Production check | Compare before and after, collect the result of each check | Read-only connectors; AI cannot deploy or roll back | Service owner |
+| Learn | Failure record, suggested change, a test task for the AI | AI cannot change its own rules | Harness owners (G6) |
 
 **A graph, not a chain.** A stage waits only when it needs the result of another one. Test cases and acceptance checks need the approved
 spec, not the code, so another AI session writes them while the design and the code are made.
@@ -123,6 +125,7 @@ stopped step by step.
 - **Connectors:** read-only settings for ServiceNow, Datadog, Redmine and a job scheduler. Off until you add them: [harness/mcp](harness/mcp/README.md).
 - **Code mode:** the model writes one small script, and the script calls your MCP servers from the sandbox. Large company data stays out of the
   context, and you keep your MCP servers. Off until you turn it on for a server: [docs/code-mode.md](docs/code-mode.md).
+- **Evidence after a release:** the `production-check` skill compares production before and after, and the service owner decides if it is healthy.
 - **From production back to a case:** the `operate` skill reads incidents, alerts and failed jobs, and drafts issues. A person confirms each one.
 - **Test the AI setup:** run it again on finished issues before and after a change: [lab](lab/README.md#does-a-change-to-the-setup-help).
 
@@ -136,7 +139,7 @@ stopped step by step.
 | [`tools/rename_labels.py`](tools/rename_labels.py) | Changes the board label names to yours, everywhere |
 | [`tools/add_mcp.py`](tools/add_mcp.py) | Connects any MCP server of yours, read-only, or removes one |
 | [`guard/`](guard/) | `ship-guard`: hooks, MCP proxy, audit log, kill switch. `ship-sandbox`: runs code in a throwaway container (Python 3.9+, no dependencies) |
-| [`plugins/slop2ship/`](plugins/slop2ship/) | Claude Code plugin: one skill per stage, `operate` and `bottleneck` |
+| [`plugins/slop2ship/`](plugins/slop2ship/) | Claude Code plugin: one skill per stage, `production-check`, `operate` and `bottleneck` |
 | [`harness/`](harness/) | Claude Code, Kiro, GitLab, MCP connectors and install files |
 | [`templates/repo/`](templates/repo/) | Files each application repository gets |
 | [`lab/`](lab/) | Find the bottleneck, test the AI setup, failure records, schema and report |

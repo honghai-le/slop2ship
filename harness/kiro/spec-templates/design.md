@@ -33,6 +33,14 @@ flowchart LR
 
 Patterns to follow (HS-401): <links to existing code that does the same kind of thing>.
 
+## Who uses it today
+
+| What changes | Callers | Scheduled jobs | Tables: who reads, who writes |
+|---|---|---|---|
+| <function, API or table> | <...> | <...> | <...> |
+
+How I searched, and what I could not search: <...>
+
 ## Data and interfaces
 
 - **API changes:** <none | endpoint, request, response, compatibility, who calls it>

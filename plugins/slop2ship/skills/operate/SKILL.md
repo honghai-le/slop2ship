@@ -23,8 +23,8 @@ This is not incident response. If users are affected right now, stop and tell th
 3. **Look for what exists.** Search the GitLab issues for the same problem. If there is one, draft a comment with the new facts, not a new issue.
 4. **Look for the change.** Was there a deployment, a migration or a job change shortly before? Write "started 12 minutes after the deployment of !34", not "caused by !34". Say what you know and what you guess.
 5. **Leave out the data.** No customer records, no names, no e-mail addresses, no full log lines in the issue (HS-104). Write the count, the kind of error, and a link that only people with access can open.
-6. **Show a table**: problem, how often, since when, what users notice, suggested type and risk, existing issue. Put what you would ignore in it too, with the reason.
-7. **Draft the issues that the user picks** with the `intake` skill, one at a time. Name the incident number, so both sides can be found. The user confirms each one (the guard asks).
+6. **Show a table**: problem, how often, since when, what users notice, suggested type and risk, existing issue, and a suggestion for who follows up and by when. Put what you would ignore in it too, with the reason.
+7. **Draft the issues that the user picks** with the `intake` skill, one at a time. Name the incident number, so both sides can be found. Every issue names one person who follows up and a due date. Ask for both; do not guess names. The user confirms each one (the guard asks).
 
 ## Stop here
 

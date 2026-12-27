@@ -17,9 +17,19 @@ Write each one so a test can prove it. Use "When <event>, the system shall <resp
 
 ## Impact
 
-- **Touches:** <services, modules, data, teams>
+- **Touches:** <services, modules, scheduled jobs, data, teams>
 - **Size:** <small | medium | large>
 - **Design review:** <needed | not needed> because <reason> (features always need one; a tech lead decides for bugs and chores)
+
+## Estimate
+
+| Part | Days (from - to) | Assumes |
+|---|---|---|
+| Build | <...> | <...> |
+| Tests | <...> | <...> |
+| User acceptance test | <...> | <...> |
+
+How sure: <high | medium | low>. Confirmed by: <name of a person who does the work, or open>
 
 ## Out of scope
 
@@ -31,3 +41,13 @@ Write each one so a test can prove it. Use "When <event>, the system shall <resp
   1. <answer>: <what it means>
   2. <answer>: <what it means>
   - Suggestion: <number>, because <reason>. Answer: <open, or the answer with name and date>
+
+## Clarification log
+
+| Question | Answer | Who and when | Changed |
+|---|---|---|---|
+| <question> | <answer> | <name, date> | <AC-1, or nothing> |
+
+## Translation
+
+<Only when the people who decide read another language. The text above counts. Words to check: <...>>

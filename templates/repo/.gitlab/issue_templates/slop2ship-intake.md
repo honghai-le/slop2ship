@@ -13,6 +13,12 @@
 
 -
 
+## First impact
+
+<!-- A first look, not a promise: services, screens, scheduled jobs, data -->
+
+-
+
 ## Risk
 
 <!-- low, medium or high, and why: data, money, security, availability, many users -->
@@ -34,6 +40,8 @@
 -
 
 ## Related
+
+**Case number in another system:** <!-- for example the ticket or incident number, with a link -->
 
 <!-- Duplicates, linked issues and MRs, service pages in the knowledge base -->
 

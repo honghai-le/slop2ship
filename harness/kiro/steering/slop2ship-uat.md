@@ -26,7 +26,9 @@ Goal: the product owner can try the change in 15 minutes and say yes or no. This
    - what is known not to work yet.
 3. **Post it on the card** after the user confirms, with the decision "Accept this change for production?". Offer to set `status::in-review`.
 4. **Write down the results** that people report: who tried it, when, and what they saw. Never fill in a result yourself, also when you are sure.
-5. **When something is wrong,** ask one question with answers to choose from (`decision-packet` skill): is it a bug, a gap in the spec, or a new wish?
+5. **Read the logs of the UAT environment** for the time when people tried it, when a read-only connector for them is set up: errors and slow calls that nobody reported. No full log lines and no personal data (HS-104). If you cannot read them, say so.
+6. **Sum it up** for the decision: checks passed, failed and not tried, what the logs show, and what is still open.
+7. **When something is wrong,** ask one question with answers to choose from (`decision-packet` skill): is it a bug, a gap in the spec, or a new wish?
    - **Bug:** the card goes back to `phase::develop`.
    - **Gap in the spec:** the card goes back to `phase::analyze`.
    - **New wish:** a new issue with the `intake` skill. This change can still be accepted.
