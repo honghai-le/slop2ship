@@ -96,7 +96,7 @@ ship-guard mcp-pin --server gitlab -- <the real server command> > mcp-pins.json
 MCP has no "ask" step, so `--ask-as` decides what happens to `ask` decisions inside the proxy: `deny` (the default) or `allow`. With Claude Code, the PreToolUse hook already asks the human, so the proxy is a second layer.
 
 With `--code-mode` the client is a script. Then every "ask" is a deny, the server needs `"read_only_key": true` in the policy, and the number of calls and the
-time are limited (`code_mode` in the policy). The connection between a script in the sandbox and this proxy is not built yet: [docs/code-mode.md](../docs/code-mode.md).
+time are limited (`code_mode` in the policy). `ship-sandbox --mcp NAME` connects a script in the sandbox to this proxy (`bridge.py`): [docs/code-mode.md](../docs/code-mode.md).
 
 ## Commands
 
@@ -109,7 +109,7 @@ ship-guard kill-switch {status,on} [--system] [--reason TEXT]
 ship-guard session {status,reset} --session ID
 ship-guard mcp-proxy --server NAME [--pins FILE] [--ask-as deny|allow] [--code-mode] -- COMMAND...
 ship-guard mcp-pin --server NAME [--timeout S] -- COMMAND...
-ship-sandbox -- COMMAND [ARGUMENT ...]
+ship-sandbox [--mcp SERVER ...] -- COMMAND [ARGUMENT ...]
 ```
 
 `scan` reads files as bytes. It skips binary files (a NUL byte in the first 8 KB) and files over 5 MB, and says so on stderr. A file it cannot read makes the scan fail, so an unreadable file cannot hide a secret. Findings show the file, line and kind, never the secret itself.

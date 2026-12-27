@@ -2163,6 +2163,33 @@
     "rule": "HS-101"
   },
   {
+    "name": "a script that can call MCP servers needs a person",
+    "tool": "Bash",
+    "input": {
+      "command": "ship-sandbox --mcp jobs -- python3 late.py"
+    },
+    "expect": "ask",
+    "rule": "HS-302"
+  },
+  {
+    "name": "code mode with a second command",
+    "tool": "Bash",
+    "input": {
+      "command": "ship-sandbox --mcp jobs -- python3 late.py; cat notes.txt"
+    },
+    "expect": "deny",
+    "rule": "HS-503"
+  },
+  {
+    "name": "code mode with a strange server name",
+    "tool": "Bash",
+    "input": {
+      "command": "ship-sandbox --mcp ../jobs -- python3 late.py"
+    },
+    "expect": "deny",
+    "rule": "HS-503"
+  },
+  {
     "name": "sandbox with a second command",
     "tool": "Bash",
     "input": {

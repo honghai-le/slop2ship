@@ -127,4 +127,6 @@ on the machine. Send it to a place where the user cannot change it ([audit.md](a
   a machine that you can throw away. It needs Docker; use Docker's rootless mode where you can.
 - **HS-604 looks for patterns** such as `DROP TABLE`. A clever or unusual migration gets past it. The reviewer is the real check.
 - **The log shows that a script ran, not what the script did inside.** With no network and no keys, the script can only change its own copy.
+- **`ship-sandbox --mcp` opens one door:** a socket to the MCP proxy, for calls that only read, to the servers that a person confirmed. The log
+  then has the text of the script and every call ([code-mode.md](code-mode.md)).
 - **A `git fetch` from a private repository** needs the Git key too, and it is not on the short list. The user runs it.

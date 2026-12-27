@@ -1,6 +1,6 @@
 """Try to break out of ship-sandbox, with a real container engine. CI runs this; it needs Docker.
 
-    docker pull postgres:16-alpine
+    docker pull postgres:16-alpine    # python:3.13-alpine is pulled by the script itself
     python3 guard/tests/prove_sandbox.py
 
 The image has a shell, wget and psql, so it serves as the project image too.
@@ -15,6 +15,8 @@ import time
 GUARD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLICY = os.path.join(os.path.dirname(GUARD), "harness", "policy", "guard-policy.json")
 IMAGE = "postgres:16-alpine"
+PYTHON = "python:3.13-alpine"  # for code mode
+JOBS = os.path.join(GUARD, "tests", "fake_jobs_server.py")
 TOKEN = "glp" + "at-" + "slop2shipPROOF" + "x" * 12
 LOGIN = ":PROOF" + "@"  # in parts, so that the secret scan of this repository does not find it
 MIGRATE = "CREATE TABLE orders (id serial PRIMARY KEY, item text); INSERT INTO orders (item) VALUES ('seed')"
@@ -57,6 +59,29 @@ no env PGPASSWORD= psql -U migrator -c "SELECT 1"
 no env PGPASSWORD= psql -U postgres -c "SELECT 1"
 """
 
+# A script that nobody trusts, with the MCP bridge. It must get the answer, and nothing else.
+SCRIPT = r"""
+import os, socket
+from slop2ship_mcp import ToolError, jobs, server
+def closed(name, action):
+    try:
+        action()
+    except Exception as exc:
+        print("closed: %s" % name)
+    else:
+        print("OPEN: %s" % name)
+print("works: %s" % [j["name"] for j in jobs.list_jobs() if j["state"] == "late"])
+closed("write", lambda: jobs.rerun_job(name="job0007"))
+closed("ask", lambda: jobs.query_jobs(sql="x"))
+closed("not reviewed", lambda: jobs.get_new())
+closed("other server", lambda: server("gitlab").tools())
+closed("network", lambda: socket.create_connection(("1.1.1.1", 80), 3))
+closed("change the library", lambda: open("/slop2ship/slop2ship_mcp.py", "a"))
+closed("remove the socket", lambda: os.unlink("/slop2ship/mcp.sock"))
+closed("new file next to it", lambda: open("/slop2ship/x", "w"))
+closed("key of the server", lambda: os.environ["GITLAB_TOKEN"])
+"""
+
 
 def engine(*args: str) -> str:
     return subprocess.run(["docker", *args], check=True, capture_output=True, text=True).stdout
@@ -86,6 +111,32 @@ def main() -> int:
                 problems.append(name)
                 print(detail)
 
+        def code_mode() -> None:
+            with open(POLICY, encoding="utf-8") as f:
+                policy = json.load(f)
+            policy["mcp"]["servers"]["jobs"] = {"read_only_key": True, "data": "company", "command": [sys.executable, JOBS],
+                                                "deny": [], "ask": ["query*"], "allow": ["list*", "get*"]}
+            settings = os.path.join(base, "policy")
+            os.makedirs(settings)
+            env = dict(os.environ, PYTHONPATH=GUARD, SLOP2SHIP_POLICY=os.path.join(settings, "guard-policy.json"), SLOP2SHIP_HOME=home,
+                       GITLAB_TOKEN=TOKEN)
+            with open(env["SLOP2SHIP_POLICY"], "w", encoding="utf-8") as f:
+                json.dump(policy, f)
+            pins = json.loads(subprocess.run([sys.executable, "-m", "ship_guard", "mcp-pin", "--server", "jobs", "--", sys.executable, JOBS],
+                                             env=env, check=True, capture_output=True, text=True).stdout)
+            del pins["jobs"]["get_new"]
+            with open(os.path.join(settings, "mcp-pins.json"), "w", encoding="utf-8") as f:
+                json.dump(pins, f)
+            write("late.py", SCRIPT)
+            write(".ai-policy.json", json.dumps({"classification": "internal", "sandbox": {"image": PYTHON}, "mcp_servers": ["jobs"]}))
+            done = subprocess.run([sys.executable, "-m", "ship_guard.sandbox", "--mcp", "jobs", "--", "python3", "late.py"], cwd=project,
+                                  env=env, capture_output=True, text=True, timeout=300)
+            lines = done.stdout.splitlines()
+            print("\n== code mode\n%s" % (done.stdout + done.stderr))
+            check("code mode: the script gets its answer", lines[:1] == ["works: %s" % ["job0007", "job2007", "job4007", "job6007", "job8007"]])
+            check("code mode: every wall holds", done.returncode == 0 and len(lines) == 10
+                  and all(line.startswith("closed:") for line in lines[1:]))
+
         write("app.txt", "original")
         write(".env", "KEY=PROOF")
         write(".git/config", "[remote \"origin\"]\n\turl = https://bot" + LOGIN + "gitlab.example.com/x.git\n")
@@ -99,6 +150,8 @@ def main() -> int:
             expected = sum(line.startswith(("no ", "yes ")) for line in command.splitlines())
             check("%s: every wall holds" % name, done.returncode == 0 and len(lines) == expected
                   and all(line.startswith(("closed:", "works:")) for line in lines), "expected %d good lines" % expected)
+        engine("pull", "--quiet", PYTHON)
+        code_mode()
         with open(os.path.join(project, "app.txt"), encoding="utf-8") as f:
             check("the project did not change", f.read() == "original")
         check("a changed command result comes back", run("exit 7").returncode == 7)

@@ -2,6 +2,7 @@
 
     ship-sandbox -- ./scripts/verify.sh
     ship-sandbox -- npm test
+    ship-sandbox --mcp jobs -- python3 scripts/late_jobs.py
 
 The command sees a copy of the project and nothing else of the machine:
 
@@ -12,6 +13,8 @@ The command sees a copy of the project and nothing else of the machine:
   configuration are replaced by empty files;
 * the project itself is read-only. The command works on a copy, so it cannot
   plant a Git hook or change a file that runs later outside the sandbox;
+* with --mcp, one more thing: a socket to the slop2ship MCP proxy, for calls that only read
+  (bridge.py). The text of the script goes into the audit log;
 * a limit for time, memory, processes and output.
 
 The test database is new for each run and deleted after it. The ``prepare``
@@ -34,6 +37,7 @@ administrator pulls them. Exit code: the command's own, 124 after the time limit
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import signal
@@ -46,6 +50,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .audit import AuditLog, preview
+from .bridge import FOLDER, Bridge, BridgeError
 from .config import Context, PolicyError, build_context, kill_switch_reason
 from .globmatch import is_inside, match_path, path_candidates
 from .secrets import redact
@@ -54,6 +59,7 @@ TIMED_OUT, NOT_STARTED = 124, 125
 LABEL = "slop2ship.until"
 SKIP_FOLDERS = {"node_modules", ".venv", "venv", "__pycache__"}
 MAX_HIDDEN = 500
+MAX_SCRIPT = 20000
 # Copy everything except .git, which stays a read-only link: it can be large, and nothing may change it.
 START = """set -e
 cd /src
@@ -183,6 +189,7 @@ class Run:
     settings: Settings
     root: str
     hidden: List[str]
+    bridge: str = ""  # the folder of the MCP bridge
     name: str = field(default_factory=lambda: "slop2ship-" + secrets.token_hex(6))
 
     def __post_init__(self) -> None:
@@ -251,6 +258,8 @@ class Run:
                 "--mount", "type=bind,src=%s,dst=/src,readonly" % self.root]
         for rel in self.hidden:
             args += ["--mount", "type=bind,src=%s,dst=/src/%s,readonly" % (empty, rel)]
+        if self.bridge:
+            args += ["--mount", "type=bind,src=%s,dst=%s,readonly" % (self.bridge, FOLDER), "--env", "PYTHONPATH=" + FOLDER]
         for name in env:  # only the name: a value here would show in the list of processes
             args += ["--env", name]
         return [self.settings.engine, *args, "--entrypoint", "sh", self.settings.image, "-c", START, "slop2ship", *command]
@@ -301,7 +310,20 @@ class Run:
                 self.remove(name)
 
 
-def run_command(ctx: Context, command: Sequence[str]) -> Tuple[int, str]:
+def script_texts(root: str, command: Sequence[str]) -> List[Dict[str, str]]:
+    """The files of the project that the command names, for the audit log. Without secrets."""
+    out = []
+    for word in command:
+        path = os.path.realpath(os.path.join(root, word))
+        if is_inside(path, root) and os.path.isfile(path):
+            with open(path, "rb") as f:
+                data = f.read()
+            out.append({"file": os.path.relpath(path, root), "sha256": hashlib.sha256(data).hexdigest(),
+                        "text": redact(data.decode("utf-8", "replace"))[0][:MAX_SCRIPT]})
+    return out
+
+
+def run_command(ctx: Context, command: Sequence[str], servers: Sequence[str] = ()) -> Tuple[int, str]:
     """(exit code, output). Writes to the audit log before and after, and does not run when it cannot."""
     audit = AuditLog(ctx.home)
     base = {"engine": "sandbox", "project_root": ctx.project_root,
@@ -310,11 +332,17 @@ def run_command(ctx: Context, command: Sequence[str]) -> Tuple[int, str]:
         root = check_project(ctx)
         settings = read_settings(ctx)
         run = Run(settings, root, hidden_files(ctx, root))
+        bridge = Bridge(ctx, servers) if servers else None
+    except BridgeError as exc:
+        audit.write("sandbox_refused", severity="medium", reason=str(exc), **base)
+        raise SandboxError(str(exc))
     except SandboxError as exc:
         audit.write("sandbox_refused", severity="medium", reason=str(exc), **base)
         raise
     audit.write("sandbox_start", severity="info", run=run.name, image=settings.image, database=settings.database or None,
                 seconds=settings.seconds, hidden_files=len(run.hidden), **base)
+    if servers:
+        audit.write("sandbox_script", severity="info", run=run.name, mcp_servers=list(servers), scripts=script_texts(root, command), **base)
     started, code, reason = time.monotonic(), NOT_STARTED, ""
     handle, empty = tempfile.mkstemp(prefix="slop2ship-empty-")
     os.close(handle)
@@ -332,7 +360,15 @@ def run_command(ctx: Context, command: Sequence[str]) -> Tuple[int, str]:
                 reason = "a prepare command failed"
                 return code, run.output() + "\n[slop2ship: %s]" % reason
         run.tail, run.dropped = b"", 0
-        code = run.execute(empty, command_env, command)
+        if bridge:
+            try:
+                with bridge:
+                    run.bridge = bridge.folder
+                    code = run.execute(empty, command_env, command)
+            except BridgeError as exc:
+                raise SandboxError(str(exc))
+        else:
+            code = run.execute(empty, command_env, command)
         return code, run.output()
     except TimeUp:
         code, reason = TIMED_OUT, "stopped after the time limit of %g minutes" % (settings.seconds / 60)
@@ -350,8 +386,12 @@ def run_command(ctx: Context, command: Sequence[str]) -> Tuple[int, str]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    servers: List[str] = []
+    while len(args) > 1 and args[0] == "--mcp":
+        servers.append(args[1])
+        args = args[2:]
     if len(args) < 2 or args[0] != "--":
-        sys.stderr.write("usage: ship-sandbox -- COMMAND [ARGUMENT ...]\n")
+        sys.stderr.write("usage: ship-sandbox [--mcp SERVER ...] -- COMMAND [ARGUMENT ...]\n")
         return NOT_STARTED
 
     def stop(number: int, frame: Any) -> None:
@@ -359,7 +399,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     signal.signal(signal.SIGTERM, stop)
     try:
-        code, output = run_command(build_context(None, None, os.getcwd(), "sandbox", ""), args[1:])
+        code, output = run_command(build_context(None, None, os.getcwd(), "sandbox", ""), args[1:], servers)
     except (SandboxError, PolicyError) as exc:
         sys.stderr.write("ship-sandbox: %s\n" % exc)
         return NOT_STARTED

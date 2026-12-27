@@ -251,7 +251,8 @@ class Evaluator:
                                    "Stop and tell the user.", "high")]
         out: List[Result] = []
         engines = repo.get("engines_allowed")
-        if isinstance(engines, list) and self.ctx.engine not in engines:
+        # The MCP proxy serves every engine. The hook of the engine has already checked this list.
+        if isinstance(engines, list) and self.ctx.engine not in engines and self.ctx.engine != "mcp-proxy":
             out.append(deny("HS-103", "The repository policy does not allow %s here." % self.ctx.engine, "high"))
         kinds = repo.get("allowed_kinds")
         if kinds is None and cls == "confidential":
@@ -425,6 +426,9 @@ class Evaluator:
             out.append(deny("HS-503", "Call the sandbox alone and in plain text: ship-sandbox -- COMMAND. No other "
                                       "command, pipe, redirect or variable around it. For more than one command use "
                                       "ship-sandbox -- sh -c '...'.", "medium"))
+        elif any(s.cmd == SANDBOX and s.args[:1] == ["--mcp"] for s in segs):
+            out.append(ask("HS-302", "This script can call MCP servers by itself, and nobody sees the single calls. Tell "
+                                     "the user what it reads and what it prints. The user must confirm the run."))
         read_only = (bool(segs) and all(self.segment_read_only(s) for s in segs) and not parsed.parse_error
                      and not parsed.computed)
         return out, read_only
@@ -433,7 +437,10 @@ class Evaluator:
     def _sandbox_alone(parsed: Parsed) -> bool:
         """ship-sandbox runs outside the OS sandbox, so nothing else may run on the same line."""
         s = parsed.segments[0]
-        return (len(parsed.segments) == 1 and parsed.tokens[0] == SANDBOX and len(s.args) > 1 and s.args[0] == "--"
+        args = list(s.args)
+        while len(args) > 1 and args[0] == "--mcp" and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", args[1]):
+            args = args[2:]
+        return (len(parsed.segments) == 1 and parsed.tokens[0] == SANDBOX and len(args) > 1 and args[0] == "--"
                 and not (s.redirect_targets or s.inputs or s.expansion or parsed.parse_error))
 
     @staticmethod
