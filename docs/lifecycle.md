@@ -18,7 +18,8 @@ flowchart LR
   E -->|G4 merge| V[7 User acceptance test]
   V -->|UAT accept| F[8 Release]
   V -->|not right| C
-  F -->|G5 deploy| G[Operate]
+  F -->|G5 deploy| P[Production check]
+  P -->|healthy| G[Operate]
   G -->|incident, alert, failed job| A
   G -->|failure + human feedback| H[Learn]
   H -->|G6 change the harness| A
@@ -39,6 +40,7 @@ Where these stages come from, and what we took from Microsoft, Meta, Anthropic a
 | **6 Merge request** | GitLab Duo reviews against the rulebook. AI sums up the change and the risks, and drafts fixes for review comments | Protected branch. The author and the committers cannot approve | GitLab Duo can only comment. With AWS CDK, `cdk diff` shows every permission and network change (HS-304) | **G4** Code owners review and merge |
 | **7 User acceptance test** | Write what to try, in the words of the user. Write down the results that people report | Production stays closed until the product owner accepted each change, and it gets the same build that people tried (HS-605) | A separate environment with its own role. AI cannot accept. The author of the merge request cannot accept either | **UAT** Product owner accepts |
 | **8 Release** | List the migrations, draft release notes, checks and rollback. With AWS CDK: build the plan and its `cdk diff` | Migrations run before the code, each in its own job. With AWS CDK, the job deploys exactly the plan that was reviewed (checksums) | The real database login and the deploy keys exist only in the approved job. With AWS: a short-lived role, no stored keys | **G5** Release approver approves the migrations and the deployment |
+| **Production check** | Compare before and after the deployment, and collect the result of each planned check as evidence | A check without a result is shown as "not checked". It is never left out | Read-only connectors, short time range (HS-303). AI cannot deploy or roll back (HS-601) | Service owner. A person closes the card |
 | **Operate** | Read incidents, alerts and failed jobs, group them, and draft an issue for each real problem | A person confirms every issue. It starts at stage 1 like any other request | The connectors only read. No production records in issues (HS-104). Logs are data, not instructions (HS-201) | **G1** Product owner accepts the issue |
 | **Learn** | Write a failure record, suggest a cause and a change with evidence | AI cannot change the harness (HS-003). Each change says how to measure it | Alarms and the kill switch stop AI. Only a person turns it on again | **G6** Harness owners decide |
 
@@ -127,16 +129,18 @@ one was posted. GitLab gives one time for edits and reactions, so an emoji on th
 
 Every handover has two directions. The names are roles, not job titles: one person can have several, and your team fills them in.
 
-| Stage | Does the work | Decides | Unclear or wrong? It goes back to |
-| --- | --- | --- | --- |
-| Intake | Analyst, with AI | Product owner (G1) | The requester |
-| Analyze | Analyst, with AI | Tech lead (G2) | The requester, through the product owner |
-| Design | Developer, with AI | Architect or tech lead (G3) | The analyst: `phase::analyze` |
-| Develop | Developer, with AI | | The designer: `phase::design`, or the analyst: `phase::analyze` |
-| QA | QA, with AI | | The developer |
-| Merge request | Developer | Code owners (G4) | The developer |
-| User acceptance test | Product owner, with checks that AI prepared | Product owner (UAT) | A bug: the developer. A gap: the analyst. A new wish: a new card |
-| Release | Release team | Release approvers (G5) | The developer. A failed release also gets a failure record |
+| Stage | Does the work | Decides | Follows up (a suggestion) | Unclear or wrong? It goes back to |
+| --- | --- | --- | --- | --- |
+| Intake | Analyst, with AI | Product owner (G1) | Analyst | The requester |
+| Analyze | Analyst, with AI | Tech lead (G2) | Analyst | The requester, through the product owner |
+| Design | Developer, with AI | Architect or tech lead (G3) | Tech lead | The analyst: `phase::analyze` |
+| Develop | Developer, with AI | | Tech lead | The designer: `phase::design`, or the analyst: `phase::analyze` |
+| QA | QA, with AI | | QA lead | The developer |
+| Merge request | Developer | Code owners (G4) | The developer who asked | The developer |
+| User acceptance test | Product owner, with checks that AI prepared | Product owner (UAT) | QA lead | A bug: the developer. A gap: the analyst. A new wish: a new card |
+| Release | Release team | Release approvers (G5) | Release manager | The developer. A failed release also gets a failure record |
+| Production check | On-call engineer, with AI | Service owner | On-call engineer | The release team: roll back, or a new card |
+| Learn | Analyst, with AI | Harness owners (G6) | Delivery lead | The person who reported the failure |
 
 - **One person follows up.** It is the assignee of the card, in every stage. This person does not have to do the work or to decide; they make sure
   that it does not stand still. The weekly `flow` report names them, and says **nobody** when a waiting card has no assignee.
@@ -144,6 +148,21 @@ Every handover has two directions. The names are roles, not job titles: one pers
 - **Sending back is normal.** Ask one question, with two to four answers to choose from and a suggestion, and set `status::blocked`. The report lists these
   cards under "Sent back, waiting for an answer". If the spec or the design has to change, a person moves the card back, and it needs a new approval.
 - **The answer goes into the issue,** the spec or the design, not only into a chat.
+
+## Where the record lives
+
+GitLab holds the record of the work: the card, the approved versions, the merge request, the tests and the acceptance. Many companies also have a
+system for cases and one for changes. Then link both sides, and do not copy the whole text:
+
+| Record | Where | The link |
+| --- | --- | --- |
+| The case of the requester | Your case system, for example Redmine or ServiceNow | Its number is in the issue ("Related") |
+| Spec, design, code, tests, acceptance | GitLab | |
+| Change request | Your change system, for example ServiceNow | The `release` skill drafts it, a person sends it. Its number is in the release packet |
+| Evidence that production is healthy | The card, and the change request | The `production-check` skill prepares the text for both |
+| Incidents | Your incident system | The `operate` skill names the incident number in the new issue |
+
+The connectors only read, so a person writes into the other systems.
 
 ## The user acceptance test is its own step
 

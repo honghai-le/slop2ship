@@ -16,6 +16,7 @@
 
 ## Impact
 
+**Case or incident number:** <!-- from another system, with a link -->
 **Users affected:**
 **Since:** <!-- date, release or commit -->
 **Risk:** <!-- low / medium / high, and why -->

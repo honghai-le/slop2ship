@@ -20,7 +20,7 @@ Goal: a design that a reviewer can approve, change or reject before anybody writ
 2. **Compare options.** At least two real options, and one of them is the smallest change that could work. For each: how it works, what it costs, what gets harder later. Recommend one and say why.
 3. **Write the design** in `design.md` (Kiro: `.kiro/specs/<issue>-<short-name>/`; Claude Code: an issue comment with the same sections, or a file on the work branch if the repository keeps specs in Git). Start the comment with `# Design: <short name>`. CI finds the approved version by this heading:
    - a Mermaid diagram of the parts and the data that flows between them;
-   - files, modules, APIs and data that change, and who else uses them;
+   - files, modules, APIs and data that change, and who else uses them: every caller, every scheduled job, and every table with who reads and writes it. Say how you searched, and what you could not search (HS-401);
    - security: every new entry point, permission, secret and data flow. For each one: who may use it, which data class moves, what an attacker could do with it, and what stops them (HS-101 to HS-105);
    - infrastructure: CDK constructs, permissions, network, a rough monthly cost (HS-304). Run `cdk synth` or `cdk diff` only, never deploy;
    - what happens when a dependency is slow, down or returns bad data;

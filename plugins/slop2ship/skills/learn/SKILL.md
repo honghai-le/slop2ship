@@ -19,6 +19,8 @@ A human tells you that AI-assisted work failed: an MR was rejected or reverted, 
 3. **Suggest a cause category** from `lab/schema/failure-record.schema.json` (for example `spec-gap`, `design-gap`, `context-missing`, `test-gap`, `rule-missing`, `rule-too-strict`, `tool-misuse`, `injection`, `model-error`) and explain why. The human confirms or changes it.
 4. **Propose a change** only with evidence: a rule, a steering or skill text, a guard policy entry, a test in the guard corpus, a knowledge page, or "no change". Say how you would know that the change worked.
 5. **Create the record** as a JSON file in `lab/records/<yyyy>/<yyyy-mm-dd>-<short-name>.json` in the harness repository, on a branch, with a draft MR, after the user confirms. Run `python3 lab/classify_failures.py --check` before you push.
+6. **Draft the follow-up work.** If the product is still wrong, draft a new case (`intake` skill) with one person who follows up and a due date.
+7. **Draft a test task for the AI** when the work is finished and accepted: a case file for `lab/run_evals.py` with the task, the commit before the work, the accepted commit and its tests (example: `lab/evals/example-login-limit.json`). Then the next change to the harness is tested on this failure too. It goes into the same draft MR, and never into a public repository.
 
 ## Stop here
 

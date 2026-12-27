@@ -23,8 +23,11 @@ Goal: a spec a tech lead can approve, change or reject. It says **what** must be
    Start the comment with `# Requirements: <short name>`. CI finds the approved version by this heading.
    - **Requirements:** each acceptance criterion as a testable statement, with an id (AC-1, AC-2 ...).
    - **Impact:** services, modules, data and teams the change touches, and the size (small, medium, large).
+   - **Estimate:** a range in working days for the build, the tests and the user acceptance test, what it assumes, and how sure you are. Compare it with finished issues of the same kind when you find some. It is a suggestion: the people who do the work confirm it.
    - **Risks:** data, money, security, availability, migrations (HS-603), infrastructure (HS-304).
    - **Open questions:** who can answer each one, the answers to choose from and your suggestion (format: `decision-packet` skill).
+   - **Clarification log:** every question that somebody asked, the answer, who gave it, when, and which AC it changed. Keep answered questions in it, so nobody asks twice.
+   - **Language:** when the people who decide read another language, add a translation below the original and say which text counts. Mark each word that you are not sure about, and keep names, numbers and AC ids as they are.
 4. **For a bug or chore, say whether it needs a design.** Recommend one when the change touches an API, stored data, permissions, infrastructure or more than one service. If not, add a short plan to the spec: the fix in a few sentences, the tasks, and the test for each AC. Features and spikes always get a design.
 5. **Post the spec** with a decision packet ("Approve this spec?") after the user confirms. Offer to set `status::in-review`.
 
