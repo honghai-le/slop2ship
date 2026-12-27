@@ -70,6 +70,9 @@ through a normal MR to the harness repository, with a test where possible:
 
 ## 5. Measure
 
+Before you merge a change to a skill, a rule or the model, you can test it on finished issues: `lab/run_evals.py`
+([how](../lab/README.md#does-a-change-to-the-setup-help)).
+
 Each proposal has a `success_measure`, for example "no new spec-gap record for HS-302 in 90
 days". The report's "changes that did not work" section checks this automatically.
 
