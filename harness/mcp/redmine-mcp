@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Start a Redmine MCP server, read-only. Used by: tools/add_mcp.py --template redmine
+#
+# Redmine has no official MCP server. Two community servers understand these variables:
+#   https://github.com/jztan/redmine-mcp-server     (Python, command redmine-mcp-server)
+#   https://github.com/onozaty/redmine-mcp-server   (Node.js)
+# Review the code, pin one version and install it. Do not start it with uvx or npx: they download code on every start.
+#
+# The key is not in this file and not in Git. Each person keeps their own in a file that only they can read:
+#   ~/.config/slop2ship/redmine-key
+set -euo pipefail
+
+program="${SLOP2SHIP_REDMINE_MCP:-/opt/slop2ship/mcp/bin/redmine-mcp-server}"
+key_file="${XDG_CONFIG_HOME:-$HOME/.config}/slop2ship/redmine-key"
+
+[ -x "$program" ] || { echo "redmine-mcp: $program is not installed" >&2; exit 1; }
+[ -r "$key_file" ] || { echo "redmine-mcp: put your Redmine API key into $key_file (chmod 600)" >&2; exit 1; }
+[ -z "$(find -L "$key_file" -perm /077)" ] || { echo "redmine-mcp: other users can read $key_file. Run: chmod 600" >&2; exit 1; }
+
+export REDMINE_URL="${REDMINE_URL:-https://redmine.example.com}"
+REDMINE_API_KEY="$(tr -d '[:space:]' < "$key_file")"
+export REDMINE_API_KEY
+export REDMINE_MCP_READ_ONLY=true      # the server refuses to create, change or delete
+export REDMINE_MCP_TRANSPORT=stdio     # no port on this machine
+exec "$program"

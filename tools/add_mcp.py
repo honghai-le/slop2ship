@@ -3,7 +3,11 @@
 
     python3 tools/add_mcp.py logs https://mcp.example.com/logs
     python3 tools/add_mcp.py docs /opt/slop2ship/mcp/bin/docs-mcp --read-only
+    python3 tools/add_mcp.py --template datadog
+    python3 tools/add_mcp.py --template servicenow https://my-instance.service-now.com/sncapps/mcp-server/mcp/my-server
     python3 tools/add_mcp.py --remove code
+
+--template uses the settings in harness/mcp/connectors.json: servicenow, datadog, redmine, jobs.
 
 It changes the four files that must agree: the guard policy, the Claude Code and Kiro
 settings, and the template of .ai-policy.json. A new server starts with these rules:
@@ -25,12 +29,13 @@ import json
 import os
 import re
 import sys
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLICY = "harness/policy/guard-policy.json"
 CLAUDE = "harness/claude/managed-mcp.json"
+CONNECTORS = "harness/mcp/connectors.json"
 KIRO = "harness/kiro/settings/mcp.json"
 REPO = "templates/repo/.ai-policy.json"
 GUARD = "/opt/slop2ship/venv/bin/ship-guard"
@@ -52,15 +57,18 @@ def server_command(words: List[str]) -> List[str]:
     return words
 
 
-def read_only_policy(name: str) -> Dict[str, Any]:
+def read_only_policy(name: str, command: List[str], template: Dict[str, Any]) -> Dict[str, Any]:
     return {
-        "description": "%s. Read only." % name,
+        "description": template.get("description") or "%s. Read only." % name,
         "untrusted_output": True,
         "read_only_key": False,
+        # Scripts in the sandbox use these two (docs/code-mode.md). "company" or "outside".
+        "data": "company",
+        "command": command,
         # Names that match "allow" but also change something, such as get_or_create_user.
         "deny": ["*create*", "*update*", "*delete*", "*write*"],
         "ask": ["query*"],
-        "allow": ["get*", "list*", "search*", "find*", "read*", "describe*"],
+        "allow": ["get*", "list*", "search*", "find*", "read*", "describe*"] + template.get("allow", []),
         "arg_rules": [{
             "tools": ["*"],
             "any_string_matches": PRODUCTION,
@@ -81,7 +89,23 @@ def client_entry(name: str, command: List[str], kiro: bool) -> Dict[str, Any]:
     return {"command": GUARD, "args": args + ["--ask-as", "allow", "--"] + command}
 
 
-def change(files: Dict[str, Dict[str, Any]], name: str, command: List[str], remove: bool) -> None:
+def from_template(name: str, address: List[str]) -> Dict[str, Any]:
+    with open(os.path.join(ROOT, CONNECTORS), "r", encoding="utf-8") as f:
+        known = json.load(f)["connectors"]
+    if name not in known:
+        raise ValueError("there is no template %r. Templates: %s" % (name, ", ".join(known)))
+    template = known[name]
+    if address and "url" not in template:
+        raise ValueError("%s has no address to set" % name)
+    url = address[0] if address else template.get("url", "")
+    if url and "://your-" in url:
+        raise ValueError("%s: give the address of your own server, like %s" % (name, url))
+    template["words"] = server_command([url]) + template["arguments"] if url else template["command"]
+    return template
+
+
+def change(files: Dict[str, Dict[str, Any]], name: str, command: List[str], remove: bool,
+           template: Optional[Dict[str, Any]] = None) -> None:
     servers = files[POLICY]["mcp"]["servers"]
     if remove:
         if name == "gitlab":
@@ -96,8 +120,8 @@ def change(files: Dict[str, Dict[str, Any]], name: str, command: List[str], remo
         raise ValueError("%r: use a short name with a-z, 0-9 and -" % name)
     if name in servers:
         raise ValueError("%r exists already. Remove it first, or edit %s" % (name, POLICY))
-    command = server_command(command)
-    servers[name] = read_only_policy(name)
+    command = template["words"] if template else server_command(command)
+    servers[name] = read_only_policy(name, command, template or {})
     files[CLAUDE]["mcpServers"][name] = client_entry(name, command, kiro=False)
     files[KIRO]["mcpServers"][name] = client_entry(name, command, kiro=True)
     files[REPO]["mcp_servers"].append(name)
@@ -105,8 +129,9 @@ def change(files: Dict[str, Dict[str, Any]], name: str, command: List[str], remo
 
 def main(argv: List[str]) -> int:
     remove = argv[:1] == ["--remove"]
-    words = argv[1:] if remove else argv
-    if not words or words[0].startswith("-") or (len(words) != 1 if remove else len(words) < 2):
+    ready = argv[:1] == ["--template"]
+    words = argv[1:] if remove or ready else argv
+    if not words or words[0].startswith("-") or not (len(words) == 1 if remove else len(words) < 3 if ready else len(words) > 1):
         print(__doc__)
         return 2
     name, command = words[0], words[1:]
@@ -115,7 +140,8 @@ def main(argv: List[str]) -> int:
         for path in (POLICY, CLAUDE, KIRO, REPO):
             with open(os.path.join(ROOT, path), "r", encoding="utf-8") as f:
                 files[path] = json.load(f)
-        change(files, name, command, remove)
+        template = from_template(name, command) if ready else None
+        change(files, name, command, remove, template)
     except (ValueError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -124,8 +150,10 @@ def main(argv: List[str]) -> int:
             f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
         print("changed", path)
     if not remove:
+        if template:
+            print("\nBefore it works: %s\nRead more: %s" % (template["before"], template["source"]))
         print("\nNext, a person reviews the tools and pins them (docs/mcp.md):\n  ship-guard mcp-pin --server %s -- %s"
-              % (name, " ".join(server_command(command))))
+              % (name, " ".join(template["words"] if template else server_command(command))))
     return 0
 
 

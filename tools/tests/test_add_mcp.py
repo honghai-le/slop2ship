@@ -17,6 +17,7 @@ from ship_guard.normalize import normalize  # noqa: E402
 from ship_guard.policy import evaluate  # noqa: E402
 
 FILES = (add_mcp.POLICY, add_mcp.CLAUDE, add_mcp.KIRO, add_mcp.REPO)
+SNOW = "https://acme.example.com/sncapps/mcp-server/mcp/read"
 
 
 class AddMcpTest(unittest.TestCase):
@@ -24,7 +25,7 @@ class AddMcpTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = os.path.realpath(self._tmp.name)
-        for path in FILES:
+        for path in FILES + (add_mcp.CONNECTORS,):
             os.makedirs(os.path.dirname(os.path.join(self.root, path)), exist_ok=True)
             shutil.copy(os.path.join(ROOT, path), os.path.join(self.root, path))
         patch = mock.patch.object(add_mcp, "ROOT", self.root)
@@ -94,6 +95,33 @@ class AddMcpTest(unittest.TestCase):
         self.run_tool("jobs", "/opt/x/jobs-mcp")
         self.assertNotEqual(self.texts(), before)
         self.assertEqual(self.run_tool("--remove", "jobs")[0], 0)
+        self.assertEqual(self.texts(), before)
+
+    def test_templates_open_only_tools_that_read(self) -> None:
+        for argv, good, bad in (
+                (("servicenow", SNOW), ("lookup_incident_records", "incident_summarization"), ("create_incident", "update_change")),
+                (("datadog",), ("search_datadog_logs", "analyze_datadog_logs", "aggregate_spans", "get_datadog_metric"),
+                 ("create_datadog_monitor", "upsert_datadog_dashboard", "execute_code", "execute_code_write", "edit_datadog_notebook",
+                  "delete_datadog_notebook", "recover_datadog_notebook", "replace_datadog_notebook_section")),
+                (("redmine",), ("list_redmine_issues", "search_redmine_issues", "getIssues"),
+                 ("create_redmine_issue", "manage_redmine_wiki_page", "copy_issue", "upload_file", "updateIssue", "import_time_entries")),
+                (("jobs",), ("list_jobs", "get_job_log"), ("rerun_job", "hold_job", "force_end_job"))):
+            code, out, err = self.run_tool("--template", *argv)
+            self.assertEqual(code, 0, err)
+            self.assertIn("Before it works", out)
+            for tool in good:
+                self.assertEqual(self.decide("mcp__%s__%s" % (argv[0], tool))[0], "allow", tool)
+            for tool in bad:
+                self.assertEqual(self.decide("mcp__%s__%s" % (argv[0], tool))[0], "deny", tool)
+        args = json.loads(self.texts()[add_mcp.CLAUDE])["mcpServers"]["servicenow"]["args"]
+        self.assertEqual(args[args.index("--") + 1:], [add_mcp.REMOTE, SNOW, "--static-oauth-client-info", "@/etc/slop2ship/servicenow-client.json"])
+
+    def test_bad_templates_change_no_file(self) -> None:
+        before = self.texts()
+        for argv in (("nope",), ("servicenow",), ("datadog", "http://mcp.example.com"), ("jobs", "https://mcp.example.com")):
+            with self.subTest(argv):
+                self.assertEqual(self.run_tool("--template", *argv)[0], 1)
+        self.assertEqual(self.run_tool("--template")[0], 2)
         self.assertEqual(self.texts(), before)
 
     def test_bad_input_changes_no_file(self) -> None:

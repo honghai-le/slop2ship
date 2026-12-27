@@ -38,6 +38,22 @@ template of `.ai-policy.json`. Then:
 Remote servers must use `https`, and programs need a full path: `npx` and `uvx` download new code at every start, and
 nobody has reviewed that code.
 
+### Ready-made connectors
+
+| Template | For | MCP server |
+| --- | --- | --- |
+| `servicenow` | Incidents, changes, cases | Official |
+| `datadog` | Logs, metrics, alerts | Official |
+| `redmine` | Issues, wiki | From the community. Review it first |
+| `jobs` | The state of jobs, for a scheduler that has only commands | Included: `harness/mcp/command_mcp.py` |
+
+```bash
+python3 tools/add_mcp.py --template datadog
+```
+
+They only read, and none is active until you add it. What to prepare for each one: [harness/mcp/README.md](../harness/mcp/README.md).
+The `operate` skill uses them to turn problems in production into draft issues.
+
 ## Pins: no tool changes without review
 
 A tool's name, description and input schema are pinned by hash in `/etc/slop2ship/mcp-pins.json`.
@@ -60,6 +76,6 @@ configuration repository by MR (gate G6), and roll the file out with the install
   The GitLab MCP runs as the user, so GitLab permissions apply on top of the proxy.
 - If a server can also write, use its read-only mode or a read-only token. Do not rely on the tool names alone. When you have checked
   that the token cannot write, set `"read_only_key": true` for the server in the guard policy. Without it, no script can use the server.
-- For questions about large data there is a plan to let a script make the calls: [code-mode.md](code-mode.md).
+- For questions about large data, a script in the sandbox can make the calls: [code-mode.md](code-mode.md).
 - Never give an MCP server production write access. Production data is read-only and scoped (HS-303).
 - A new server, a new tool or a wider permission is a harness change (G6).
