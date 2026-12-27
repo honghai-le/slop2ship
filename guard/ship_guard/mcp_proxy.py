@@ -272,6 +272,8 @@ class Proxy:
             child.kill()
             code = child.wait()
         reader.join(timeout=5)
+        if not reader.is_alive():
+            child_out.close()
         return code
 
 
